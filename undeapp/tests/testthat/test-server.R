@@ -299,6 +299,7 @@ test_that("time-series analysis panel", {
   id <- format(day, "%Y-%m-%d")
   d <- unde::sa_data(data.frame(Date = id, X, check.names = FALSE), data.frame(Date = id, U, check.names = FALSE), index_col = "Date")
   m <- unde::sa_polish(unde::best_model(unde::sa_batch(d, factors = 2, models = 2, seed = 1, max_iter = 3000)))
+  expect_no_error(unde::sa_tsa(m, type = "mass", gam = TRUE))   # engine call alone: shows the message if it fails
   shiny::testServer(undeapp::app_server, {
     rv$data <- d; rv$model <- m
     session$setInputs(total = "", tsa_type = "mass", tsa_gam = TRUE, tsa_bs = TRUE, tsa_plot = "decomposition")

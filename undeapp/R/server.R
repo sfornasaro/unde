@@ -8,6 +8,7 @@ app_server <- function(input, output, session) {
 
   guard <- function(expr) {
     tryCatch(expr, error = function(e) {
+      message("unde: ", conditionMessage(e))          # also in the R console and in test logs
       showNotification(paste(tr("error"), conditionMessage(e), sep = ": "), type = "error", duration = 12)
       NULL
     })

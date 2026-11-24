@@ -310,7 +310,11 @@ sa_tsa <- function(x, type = c("mass", "normalized", "emission"), total = NULL, 
                             annual = if ("365" %in% colnames(S)) S[, "365"] else 0,
                             weekly = if ("7" %in% colnames(S)) S[, "7"] else 0, remainder = R,
                             offset = r$off)
-    if (gam) gams[[f]] <- .tsa_gam(grid, r$ly, obs, years, gap = if (sparse) 1.5 * step_d else 1)
+    if (gam) gams[[f]] <- tryCatch(.tsa_gam(grid, r$ly, obs, years, gap = if (sparse) 1.5 * step_d else 1),
+                                   error = function(e) {
+                                     warning("GAM trend not computed for ", f, ": ", conditionMessage(e), call. = FALSE)
+                                     NULL
+                                   })
   }
   if (length(skipped)) warning("Not analysed (contributions mostly zero or too few values): ",
                                 paste(skipped, collapse = ", "))
@@ -355,12 +359,12 @@ sa_tsa <- function(x, type = c("mass", "normalized", "emission"), total = NULL, 
   rho <- stats::acf(stats::residuals(m0), lag.max = 1, plot = FALSE)$acf[2]
   m <- mgcv::bam(form, data = d, knots = kn, discrete = TRUE, rho = rho, AR.start = d$ar_start)
   nd <- data.frame(t = seq(min(d$t), max(d$t), length.out = 400), doy = 183, dow = factor(3, levels = 0:6))
-  X <- mgcv::predict.bam(m, nd, type = "lpmatrix")
+  X <- stats::predict(m, nd, type = "lpmatrix")
   ti <- grep("^s\\(t\\)", colnames(X))
   b <- stats::coef(m)[ti]; Vb <- m$Vp[ti, ti]
   fit <- drop(X[, ti] %*% b); se <- sqrt(rowSums((X[, ti] %*% Vb) * X[, ti]))
   eps <- 1e-3
-  X2 <- mgcv::predict.bam(m, transform(nd, t = t + eps), type = "lpmatrix")[, ti]
+  X2 <- stats::predict(m, transform(nd, t = t + eps), type = "lpmatrix")[, ti]
   Dm <- (X2 - X[, ti]) / eps
   dv <- drop(Dm %*% b); dse <- sqrt(rowSums((Dm %*% Vb) * Dm))
   base <- mean(fit)
@@ -454,7 +458,7 @@ plot_tsa <- function(x, factor = NULL, type = c("decomposition", "trend", "cycle
              ggplot2::theme(strip.placement = "outside"))
   }
   g <- x$gam[[factor]]
-  if (is.null(g)) stop("GAM trend not computed: use sa_tsa(..., gam = TRUE).")
+  if (is.null(g)) stop("GAM trend not available for this factor: use sa_tsa(..., gam = TRUE); see the warnings if it failed.")
   ch <- g$changing
   runs <- rle(ch); ends <- cumsum(runs$lengths); starts <- ends - runs$lengths + 1
   bands <- data.frame(xmin = g$date[starts], xmax = g$date[ends])[runs$values, , drop = FALSE]
