@@ -1,0 +1,12 @@
+bibentry(
+  bibtype = "Article",
+  header = "To cite undeapp in publications, please cite the article that describes it:",
+  title = "TITLE",
+  author = c(person("Stefano", "Fornasaro", comment = c(ORCID = "0000-0003-3057-7559")), person("Sabina", "Licen", comment = c(ORCID = "0000-0002-8895-396X")), person("Pierluigi", "Barbieri", comment = c(ORCID = "0000-0001-8847-6916"))),
+  journal = "JOURNAL",
+  year = "YEAR",
+  volume = "VOLUME",
+  pages = "PAGES",
+  doi = "DOI",
+  textVersion = "Fornasaro, S.; Licen, S.; Barbieri, P. (YEAR). TITLE. JOURNAL, VOLUME, PAGES. https://doi.org/DOI"
+)

@@ -1,0 +1,43 @@
+<h4><img src="unde-www/unde-icon.svg" height="28" alt="" style="vertical-align: -5px; margin-right: 6px;">unde</h4>
+<p>Source apportionment by positive matrix factorization with the workflow of EPA PMF 5.0,
+and methods published after it, in one offline application.</p>
+
+<div style="border-left: 4px solid #2a78d6; padding: 0.5em 1em; background: #f4f8fd; margin: 1em 0;">
+<b>How to cite.</b> If you use this software in a publication, please cite the article
+that describes it:<br>
+<i>Fornasaro, S.; Licen, S.; Barbieri, P. (YEAR). TITLE. JOURNAL, VOLUME, PAGES. https://doi.org/DOI</i><br>
+In R: <code>citation("undeapp")</code>. Please also cite the original articles of the methods
+you use (listed below).
+</div>
+
+<ul>
+<li>Authors: Stefano Fornasaro, Sabina Licen, Pierluigi Barbieri, Department of Chemical and Pharmaceutical Sciences, University of Trieste. Contact: <a href="mailto:sfornasaro@units.it">sfornasaro@units.it</a>. Source code: <a href="https://github.com/sfornasaro/unde" target="_blank">github.com/sfornasaro/unde</a>.</li>
+<li><i>unde</i> (Latin: "from where") runs on two R packages, both under the Apache License 2.0.</li>
+<li>Engine: <code>unde</code>, an R/C++ port of the EPA
+<a href="https://github.com/quanted/esat" target="_blank">Environmental Source Apportionment Toolkit (ESAT)</a>,
+extended with a Levenberg-Marquardt solver, PMF5-style DISP and BS-DISP, constrained runs and Fpeak.</li>
+<li>Application: <code>undeapp</code>.</li>
+</ul>
+
+<p><b>Methods and references.</b></p>
+<ul>
+<li>PMF: Paatero P., Tapper U. (1994) Environmetrics 5, 111-126. EPA PMF 5.0: Norris G. et al. (2014)
+Fundamentals and User Guide, EPA/600/R-14/108.</li>
+<li>Error estimation (BS, DISP, BS-DISP): Paatero P. et al. (2014) Atmos. Meas. Tech. 7, 781-797.</li>
+<li>Dispersion-normalized PMF: Dai Q. et al. (2020) Environ. Sci. Technol. 54, 9917-9927; meteorology from
+<a href="https://open-meteo.com" target="_blank">Open-Meteo</a> (CC BY 4.0).</li>
+<li>PMF-EVLS: Chen et al. (2025); Dai Q., Hopke P.K. (2025), code at
+<a href="https://doi.org/10.5281/zenodo.17767035" target="_blank">doi:10.5281/zenodo.17767035</a>;
+Di&eacute;moz et al. (2026).</li>
+<li>Rolling PMF: Canonaco F. et al. (2021) Atmos. Meas. Tech. 14, 923-943.</li>
+<li>Time-series analysis: STL (Cleveland R.B. et al. 1990, J. Off. Stat. 6, 3-73) with multiple
+seasonal cycles (Bandara K. et al. 2021, arXiv:2107.13462); Sen P.K. (1968) J. Am. Stat. Assoc. 63,
+1379-1389; modified Mann-Kendall test, Hamed K.H., Rao A.R. (1998) J. Hydrol. 204, 182-196; seasonal
+strength, Wang X. et al. (2006) Data Min. Knowl. Discov. 13, 335-364; GAM, Wood S.N. (2017).</li>
+<li>Number of factors: residual structure (Marchenko-Pastur edge) and autocorrelation
+(Ljung-Box) of the scaled residuals; composite index with declared thresholds (this software).</li>
+</ul>
+
+<p><b>Notes.</b> All solutions are reported normalized as in EPA PMF (mean of each
+contribution column = 1). The Fpeak strength scale is specific to unde: choose values by
+their dQ. See the package documentation for details.</p>
