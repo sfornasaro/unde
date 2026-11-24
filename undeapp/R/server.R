@@ -101,7 +101,7 @@ app_server <- function(input, output, session) {
   output$tsa_summary_plot <- renderPlot(unde::plot_tsa(req(rv$tsa), type = "summary"), res = 96)
   output$tsa_plot <- renderPlot({
     x <- req(rv$tsa); f <- req(input$tsa_factor)
-    validate(need(input$tsa_plot != "trend" || !is.null(x$gam), tr("tsa_no_gam")))
+    validate(need(input$tsa_plot != "trend" || !is.null(x$gam[[f]]), tr("tsa_no_gam")))
     unde::plot_tsa(x, f, input$tsa_plot)
   }, res = 96)
   output$dl_tsa <- downloadHandler(

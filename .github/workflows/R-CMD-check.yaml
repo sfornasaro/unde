@@ -40,7 +40,7 @@ jobs:
       - uses: r-lib/actions/setup-r-dependencies@v2
         with:
           working-directory: unde
-          extra-packages: any::rcmdcheck
+          extra-packages: any::rcmdcheck, any::mgcv
       - uses: r-lib/actions/check-r-package@v2
         with:
           working-directory: unde
@@ -48,7 +48,7 @@ jobs:
       - uses: r-lib/actions/setup-r-dependencies@v2
         with:
           working-directory: undeapp
-          extra-packages: any::rcmdcheck, local::../unde
+          extra-packages: any::rcmdcheck, any::mgcv, local::../unde
       - uses: r-lib/actions/check-r-package@v2
         with:
           working-directory: undeapp

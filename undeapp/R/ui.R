@@ -218,7 +218,7 @@ app_ui <- function() {
           bslib::layout_columns(col_widths = c(4, 3, 3, 2),
             radioButtons("tsa_type", tr("tsa_type"), stats::setNames(c("mass", "normalized", "emission"),
                          c(tr("tsa_mass"), tr("tsa_normalized"), tr("tsa_emission")))),
-            tags$div(checkboxInput("tsa_gam", tr("tsa_gam"), TRUE),
+            tags$div(checkboxInput("tsa_gam", tr("tsa_gam"), requireNamespace("mgcv", quietly = TRUE)),
                      checkboxInput("tsa_bs", tr("tsa_bs"), FALSE)),
             tags$div(class = "pt-4", actionButton("run_tsa", tr("tsa_run"), class = "btn-primary w-100")),
             tags$div(class = "pt-4", downloadButton("dl_tsa", tr("download_xlsx"), class = "btn-sm w-100"))),

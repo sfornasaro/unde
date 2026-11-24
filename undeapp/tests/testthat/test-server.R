@@ -299,17 +299,18 @@ test_that("time-series analysis panel", {
   id <- format(day, "%Y-%m-%d")
   d <- unde::sa_data(data.frame(Date = id, X, check.names = FALSE), data.frame(Date = id, U, check.names = FALSE), index_col = "Date")
   m <- unde::sa_polish(unde::best_model(unde::sa_batch(d, factors = 2, models = 2, seed = 1, max_iter = 3000)))
-  expect_no_error(unde::sa_tsa(m, type = "mass", gam = TRUE))   # engine call alone: shows the message if it fails
+  gam_ok <- requireNamespace("mgcv", quietly = TRUE)            # GAM needs mgcv (a recommended package)
+  expect_no_error(unde::sa_tsa(m, type = "mass", gam = gam_ok))   # engine call alone: shows the message if it fails
   shiny::testServer(undeapp::app_server, {
     rv$data <- d; rv$model <- m
-    session$setInputs(total = "", tsa_type = "mass", tsa_gam = TRUE, tsa_bs = TRUE, tsa_plot = "decomposition")
+    session$setInputs(total = "", tsa_type = "mass", tsa_gam = gam_ok, tsa_bs = TRUE, tsa_plot = "decomposition")
     session$setInputs(run_tsa = 1)
     expect_null(rv$tsa)                                     # no bootstrap yet: stopped with a message
     session$setInputs(tsa_bs = FALSE, run_tsa = 2)
     expect_s3_class(rv$tsa, "sa_tsa")
     session$setInputs(tsa_factor = rv$tsa$summary$factor[1])
     expect_equal(ncol(tsa_table()), 11)
-    for (p in c("decomposition", "cycles", "trend")) { session$setInputs(tsa_plot = p); expect_no_error(output$tsa_plot) }
+    for (p in c("decomposition", "cycles", if (gam_ok) "trend")) { session$setInputs(tsa_plot = p); expect_no_error(output$tsa_plot) }
     expect_no_error(output$tsa_summary_plot)
     f <- output$dl_tsa; expect_true("summary" %in% readxl::excel_sheets(f))
     rv$bs <- unde::sa_bootstrap(m, n = 5, seed = 1)
