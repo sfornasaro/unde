@@ -1,6 +1,7 @@
 # Checks both packages on macOS, Windows and Linux.
 # While the repository is private the check runs only by hand (Actions tab ->
-# R-CMD-check -> Run workflow), to save the free Actions minutes.
+# R-CMD-check -> Run workflow), to save the free Actions minutes; the "os" menu
+# chooses the system (Linux by default, which costs the fewest minutes).
 # When the repository becomes public, replace the "on:" block with:
 #   on:
 #     push:
@@ -10,6 +11,12 @@
 name: R-CMD-check
 on:
   workflow_dispatch:
+    inputs:
+      os:
+        description: "Operating system"
+        type: choice
+        options: [ubuntu-latest, macos-latest, windows-latest, all]
+        default: ubuntu-latest
 jobs:
   check:
     runs-on: ${{ matrix.os }}
@@ -17,7 +24,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-latest, windows-latest, ubuntu-latest]
+        # all three systems when started by a push or with "all", otherwise the chosen one
+        os: ${{ fromJSON((inputs.os == '' || inputs.os == 'all') && '["macos-latest", "windows-latest", "ubuntu-latest"]' || format('["{0}"]', inputs.os)) }}
         r: [release]
     env:
       GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
