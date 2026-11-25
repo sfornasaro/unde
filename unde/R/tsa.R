@@ -141,6 +141,19 @@ tsa_contributions <- function(model, type = c("mass", "normalized", "emission"),
 #'     with AR(1) errors (\code{mgcv::bam}), fitted on observed days without filling: a smooth
 #'     trend with pointwise 95\% interval and the periods where its rate of change differs
 #'     from zero.}
+#'   \item{Steps at known dates (optional, \code{breaks})}{a level change at a date known
+#'     in advance (a change of laboratory or method, an intervention, a plant closure):
+#'     \code{y = s(t) + c_1 I(t >= break_1) + ...} fitted by least squares on the monthly
+#'     means of the deseasonalized (log) series, where \code{s(t)} is a natural spline with
+#'     about one degree of freedom per two years: the smooth trend can bend but cannot jump,
+#'     so a curved trend (a fast decline that levels off) is not taken for a step. Errors are
+#'     AR(p), p = 0-2 chosen by AIC (maximum likelihood). Besides the model p-value, a placebo
+#'     p-value (\code{step1_p_placebo}) compares the step at the given date with the steps
+#'     estimated at every other month (at least 12 months from the ends and from the given
+#'     dates): the share of placebo dates with an equal or larger t statistic. It adapts to the
+#'     dependence left in the series, and is the one to use for decisions. Reported for each break: the step in \% with its 95\% interval and
+#'     p-value (\code{step1_pct}, ...), and the trend net of the steps
+#'     (\code{trend_net_pct_yr}, ...). A break needs at least 12 monthly means on each side.}
 #'   \item{PMF uncertainty (optional)}{the trend is recomputed with the contributions refitted
 #'     to the profiles of each bootstrap run (all factors mapped); the interval of these slopes
 #'     (\code{pmf_lo}, \code{pmf_hi}) shows the PMF uncertainty alone, and the block-bootstrap
@@ -160,8 +173,12 @@ tsa_contributions <- function(model, type = c("mass", "normalized", "emission"),
 #' @param min_per_month Minimum number of samples for a monthly mean (sparse sampling).
 #' @param n_boot Block-bootstrap replicates for the slope interval.
 #' @param seed Random seed.
+#' @param breaks Optional dates (\code{Date} or \code{"YYYY-MM-DD"}) of known level changes,
+#'   tested as steps together with the trend.
 #' @return An object of class \code{sa_tsa}: \code{summary} (one row per factor),
-#'   \code{decomposition} and \code{gam} (lists by factor), \code{settings}.
+#'   \code{decomposition} and \code{gam} (lists by factor), \code{settings}, and, for the
+#'   contributions without dilution of a DN-PMF model (\code{type = "emission"}),
+#'   \code{dn_check} (see \code{\link{tsa_dn_check}}).
 #' @references Bandara K., Hyndman R.J., Bergmeir C. (2021) MSTL: a seasonal-trend
 #'   decomposition algorithm for time series with multiple seasonal patterns. arXiv:2107.13462.
 #'   Cleveland R.B. et al. (1990) J. Off. Stat. 6, 3-73. Hamed K.H., Rao A.R. (1998)
@@ -171,8 +188,12 @@ tsa_contributions <- function(model, type = c("mass", "normalized", "emission"),
 #' @export
 sa_tsa <- function(x, type = c("mass", "normalized", "emission"), total = NULL, factors = NULL,
                    gam = FALSE, bootstrap = NULL, s_window = c(weekly = 51, annual = 15),
-                   min_coverage = 0.5, min_per_month = 3, n_boot = 1000, seed = 1) {
+                   min_coverage = 0.5, min_per_month = 3, n_boot = 1000, seed = 1, breaks = NULL) {
   type <- match.arg(type)
+  if (!is.null(breaks)) {
+    breaks <- sort(as.Date(breaks))
+    if (anyNA(breaks)) stop("breaks: dates as Date or \"YYYY-MM-DD\".")
+  }
   model <- if (inherits(x, "sa_model")) x else NULL
   cs <- if (!is.null(model)) tsa_contributions(model, type, total) else x
   X <- cs$X
@@ -304,6 +325,10 @@ sa_tsa <- function(x, type = c("mass", "normalized", "emission"), total = NULL, 
         row$bs_runs <- length(bsl)
       }
     }
+    if (length(breaks)) {
+      bt <- as.numeric(format(breaks, "%Y")) + (as.numeric(format(breaks, "%j")) - 0.5) / 365.25
+      row <- cbind(row, .step_test(as.numeric(r$mt), as.numeric(r$mon), bt))
+    }
     rows[[f]] <- row
     decs[[f]] <- data.frame(date = grid, observed = ifelse(obs, v, NA), filled = !obs,
                             log_observed = ifelse(obs, r$ly, NA), trend = r$dec$trend,
@@ -321,11 +346,85 @@ sa_tsa <- function(x, type = c("mass", "normalized", "emission"), total = NULL, 
   if (!length(rows)) stop("No factor could be analysed.")
   sm <- do.call(rbind, rows)
   if (!is.null(bootstrap) && !"pmf_lo" %in% names(sm)) sm$pmf_lo <- NA
-  structure(list(summary = sm, decomposition = decs, gam = if (gam) gams else NULL,
+  dn <- NULL
+  if (cs$type == "emission" && !is.null(model)) {
+    dn <- tsa_dn_check(model, sm)
+    sm$peak_at_vc_peak <- dn$peak_at_vc_peak
+    if (dn$flag) warning(dn$message, call. = FALSE)
+  }
+  structure(list(summary = sm, decomposition = decs, gam = if (gam) gams else NULL, dn_check = dn,
                  settings = list(type = cs$type, total = total, s_window = s_window, sparse = sparse,
                                  interval_days = step_d, min_per_month = min_per_month,
-                                 min_coverage = min_coverage, n_boot = n_boot, years = years)),
+                                 min_coverage = min_coverage, n_boot = n_boot, years = years,
+                                 breaks = breaks)),
             class = "sa_tsa")
+}
+
+# Steps at known times on monthly means (log scale): a smooth trend (natural spline, about one
+# degree of freedom per two years) plus a level change at each break, so that a curved trend is
+# not taken for a step (regression discontinuity); AR errors and a placebo p-value. The trend net of
+# the steps is the least-squares slope of the series with the steps removed.
+.step_test <- function(t, y, bt) {
+  ok <- is.finite(t) & is.finite(y); t <- t[ok]; y <- y[ok]
+  nb <- length(bt)
+  out <- list()
+  cols <- c("_pct", "_lo", "_hi", "_p", "_p_placebo")
+  na_row <- function() {
+    for (k in seq_len(nb)) out[paste0("step", k, cols)] <- NA_real_
+    out[c("trend_net_pct_yr", "trend_net_lo", "trend_net_hi", "trend_net_p")] <- NA_real_
+    as.data.frame(out)
+  }
+  # each break needs 12 monthly means on each side
+  if (!length(t) || any(vapply(bt, function(b) min(sum(t < b), sum(t >= b)), 1) < 12)) return(na_row())
+  n <- length(y)
+  B <- splines::ns(t, df = max(2L, round(diff(range(t)) / 2)))
+  fit_steps <- function(br) {
+    D <- sapply(br, function(b) as.numeric(t >= b))
+    .arima_reg(y, cbind(B, D), ncol(B) + seq_along(br))
+  }
+  f <- fit_steps(bt)
+  if (is.null(f)) return(na_row())
+  pct <- function(z) 100 * (exp(z) - 1)
+  dfr <- n - ncol(B) - nb - 1 - f$p
+  q <- stats::qt(0.975, dfr)
+  # placebo dates: every month at least 12 months from the ends and from the true breaks
+  cand <- t[t >= t[12] & t <= t[n - 11]]
+  for (k in seq_len(nb)) {
+    b <- f$b[k]; se <- f$se[k]
+    pl <- cand[vapply(cand, function(c0) all(abs(c0 - bt) > 1), TRUE)]
+    tp <- vapply(pl, function(c0) {
+      g <- fit_steps(c(bt[-k], c0)); if (is.null(g)) NA_real_ else abs(g$b[nb] / g$se[nb])
+    }, 1)
+    tp <- tp[is.finite(tp)]
+    p_pl <- if (length(tp) >= 10) (1 + sum(tp >= abs(b / se))) / (1 + length(tp)) else NA_real_
+    out[paste0("step", k, cols)] <- list(pct(b), pct(b - q * se), pct(b + q * se), 2 * stats::pt(-abs(b / se), dfr), p_pl)
+  }
+  # trend net of the steps: linear trend of the series with the steps removed, AR errors
+  D <- sapply(bt, function(b0) as.numeric(t >= b0))
+  yn <- y - drop(D %*% f$b)
+  g <- .arima_reg(yn, cbind(t - mean(t)), 1)
+  if (is.null(g)) {
+    out[c("trend_net_pct_yr", "trend_net_lo", "trend_net_hi", "trend_net_p")] <- NA_real_
+  } else {
+    d2 <- n - 2 - g$p; q2 <- stats::qt(0.975, d2)
+    out[c("trend_net_pct_yr", "trend_net_lo", "trend_net_hi", "trend_net_p")] <-
+      list(pct(g$b), pct(g$b - q2 * g$se), pct(g$b + q2 * g$se), 2 * stats::pt(-abs(g$b / g$se), d2))
+  }
+  as.data.frame(out)
+}
+
+# Regression with AR(p) errors (p = 0-2 by AIC), maximum likelihood; coefficients and standard
+# errors of the columns j of X
+.arima_reg <- function(y, X, j) {
+  best <- NULL
+  for (p in 0:2) {
+    f <- tryCatch(suppressWarnings(stats::arima(y, order = c(p, 0, 0), xreg = X, method = "ML")),
+                  error = function(e) NULL)
+    if (!is.null(f) && all(is.finite(diag(f$var.coef))) && (is.null(best) || f$aic < best$aic)) { best <- f; best$p <- p }
+  }
+  if (is.null(best)) return(NULL)
+  k <- length(best$coef) - ncol(X) + j
+  list(b = unname(best$coef[k]), se = unname(sqrt(diag(best$var.coef)[k])), p = best$p)
 }
 
 # Trend slopes with the contributions refitted to the profiles of each bootstrap run
@@ -374,6 +473,61 @@ sa_tsa <- function(x, type = c("mass", "normalized", "emission"), total = NULL, 
              changing = abs(dv) > 1.96 * dse, rho = rho)
 }
 
+#' Check of the dilution-removed seasonality (DN-PMF)
+#'
+#' In DN-PMF the contributions without dilution are the ambient contributions multiplied
+#' by the normalized ventilation coefficient (VC). On a log scale their trend is the
+#' ambient trend plus the VC trend, and their annual cycle is the ambient cycle times the
+#' VC cycle. Where the VC has a strong annual cycle, or where most factors end up peaking
+#' in the month of maximum VC, the dilution-removed seasonality mainly reflects the VC
+#' cycle (and its errors) rather than the emissions, and should not be interpreted as an
+#' emission cycle.
+#' @param model A dispersion-normalized \code{sa_model}.
+#' @param summary Optional \code{summary} of an \code{sa_tsa} on that model (for the
+#'   factors' peak months).
+#' @param amp_max VC annual cycle (ratio of the highest to the lowest monthly mean) above
+#'   which the seasonality is flagged.
+#' @param alpha The seasonality is also flagged when more factors peak within one month of
+#'   the VC peak than expected by chance (one month in four): one-sided binomial test at
+#'   this level.
+#' @return A list: \code{vc_amplitude}, \code{vc_peak_month}, \code{vc_trend_pct_yr} (added
+#'   to every factor's trend by the normalization), \code{peak_at_vc_peak} (by factor),
+#'   \code{share_at_vc_peak}, \code{p_share} (binomial test against chance), \code{flag} and
+#'   \code{message}.
+#' @references Dai Q. et al. (2020) Environ. Sci. Technol. 54, 9917-9927.
+#' @export
+tsa_dn_check <- function(model, summary = NULL, amp_max = 3, alpha = 0.05) {
+  if (!is_dn(model)) stop("The model is not dispersion normalized.")
+  ids <- rownames(model$W)
+  time <- parse_sample_dates(ids)
+  f <- model$dn[ids]
+  ok <- is.finite(f) & f > 0 & !is.na(time)
+  lf <- log(f[ok]); tm <- time[ok]
+  mo <- as.integer(format(tm, "%m"))
+  clim <- tapply(lf, factor(mo, levels = 1:12), mean)
+  amp <- if (anyNA(clim)) NA_real_ else exp(max(clim) - min(clim))
+  pk <- if (anyNA(clim)) NA_integer_ else as.integer(which.max(clim))
+  ym <- format(tm, "%Y-%m")
+  an <- tapply(lf - clim[mo], ym, mean)                       # deseasonalized monthly means
+  ty <- as.numeric(as.Date(paste0(names(an), "-15"))) / 365.25
+  tr <- 100 * (exp(.sen(ty, as.numeric(an))) - 1)
+  near <- NULL; share <- NA_real_
+  if (!is.null(summary) && is.finite(pk)) {
+    d <- abs(summary$peak_month - pk); d <- pmin(d, 12 - d)
+    near <- stats::setNames(!is.na(d) & d <= 1, summary$factor)
+    share <- mean(near)
+  }
+  p_share <- if (length(near)) stats::pbinom(sum(near) - 1, length(near), 3 / 12, lower.tail = FALSE) else NA_real_
+  flag <- isTRUE(amp > amp_max) || isTRUE(p_share < alpha)
+  msg <- sprintf("DN-PMF: VC annual cycle max/min %.1f (peak in %s), VC trend %+.1f%%/yr", amp, month.abb[pk], tr)
+  if (is.finite(share)) msg <- sprintf("%s, %d of %d factors peak within one month of the VC peak", msg, sum(near), length(near))
+  msg <- paste0(msg, ".")
+  if (flag) msg <- paste(msg, "The dilution-removed seasonality mainly reflects the VC cycle:",
+                         "do not read it as an emission cycle. Trends are the ambient trends plus the VC trend.")
+  list(vc_amplitude = amp, vc_peak_month = pk, vc_trend_pct_yr = tr, peak_at_vc_peak = near,
+       share_at_vc_peak = share, p_share = p_share, flag = flag, message = msg)
+}
+
 #' @export
 print.sa_tsa <- function(x, ...) {
   s <- x$summary
@@ -387,6 +541,18 @@ print.sa_tsa <- function(x, ...) {
   print(show, row.names = FALSE)
   cat("\nTrend: Sen's slope of deseasonalized monthly means (log scale), block-bootstrap 95% CI,\n",
       "Mann-Kendall corrected for autocorrelation. annual/weekly: seasonal strength.\n", sep = "")
+  br <- x$settings$breaks
+  if (length(br)) {
+    cat("\nSteps at known dates (smooth trend + step on deseasonalized monthly means, AR errors; 95% CI, placebo p):\n")
+    st <- data.frame(factor = s$factor)
+    for (k in seq_along(br))
+      st[[format(br[k])]] <- sprintf("%+.0f%% [%+.0f, %+.0f] p=%s", s[[paste0("step", k, "_pct")]],
+                                     s[[paste0("step", k, "_lo")]], s[[paste0("step", k, "_hi")]],
+                                     signif(s[[paste0("step", k, "_p_placebo")]], 2))
+    st$trend_net <- sprintf("%+.2f%%/yr p=%s", s$trend_net_pct_yr, signif(s$trend_net_p, 2))
+    print(st, row.names = FALSE)
+  }
+  if (!is.null(x$dn_check)) cat("\n", x$dn_check$message, "\n", sep = "")
   invisible(x)
 }
 

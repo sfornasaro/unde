@@ -220,6 +220,7 @@ app_ui <- function() {
                          c(tr("tsa_mass"), tr("tsa_normalized"), tr("tsa_emission")))),
             tags$div(checkboxInput("tsa_gam", tr("tsa_gam"), requireNamespace("mgcv", quietly = TRUE)),
                      checkboxInput("tsa_bs", tr("tsa_bs"), FALSE)),
+            textInput("tsa_breaks", tr("tsa_breaks"), "", placeholder = "2015-11-20"),
             tags$div(class = "pt-4", actionButton("run_tsa", tr("tsa_run"), class = "btn-primary w-100")),
             tags$div(class = "pt-4", downloadButton("dl_tsa", tr("download_xlsx"), class = "btn-sm w-100"))),
           uiOutput("tsa_note"),

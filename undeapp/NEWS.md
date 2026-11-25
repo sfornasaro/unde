@@ -1,3 +1,12 @@
+# undeapp 0.12.0
+
+- Time series: optional known dates; the table shows the step at each date and the trend net
+  of the steps.
+- Time series, DN-PMF: a box above the table reports the ventilation check (VC annual cycle,
+  VC trend added to every trend, factors peaking with the VC, marked * in the table) and warns
+  when the dilution-removed seasonality mainly reflects the VC cycle.
+- The GAM option is ticked only when mgcv is installed; a missing GAM no longer stops the plots.
+
 # undeapp 0.11.0
 
 - The package is renamed undeapp (formerly esatrapp) and is now distributed under the

@@ -15,7 +15,8 @@ sa_tsa(
   min_coverage = 0.5,
   min_per_month = 3,
   n_boot = 1000,
-  seed = 1
+  seed = 1,
+  breaks = NULL
 )
 }
 \arguments{
@@ -40,10 +41,15 @@ how fast each cycle may change over time (larger = more stable).}
 \item{n_boot}{Block-bootstrap replicates for the slope interval.}
 
 \item{seed}{Random seed.}
+
+\item{breaks}{Optional dates (\code{Date} or \code{"YYYY-MM-DD"}) of known level changes,
+tested as steps together with the trend.}
 }
 \value{
 An object of class \code{sa_tsa}: \code{summary} (one row per factor),
-  \code{decomposition} and \code{gam} (lists by factor), \code{settings}.
+  \code{decomposition} and \code{gam} (lists by factor), \code{settings}, and, for the
+  contributions without dilution of a DN-PMF model (\code{type = "emission"}),
+  \code{dn_check} (see \code{\link{tsa_dn_check}}).
 }
 \description{
 Decomposition, trend and seasonality of each factor's contributions, for daily (or
@@ -80,6 +86,19 @@ weekly cycle remains estimable.
     with AR(1) errors (\code{mgcv::bam}), fitted on observed days without filling: a smooth
     trend with pointwise 95\% interval and the periods where its rate of change differs
     from zero.}
+  \item{Steps at known dates (optional, \code{breaks})}{a level change at a date known
+    in advance (a change of laboratory or method, an intervention, a plant closure):
+    \code{y = s(t) + c_1 I(t >= break_1) + ...} fitted by least squares on the monthly
+    means of the deseasonalized (log) series, where \code{s(t)} is a natural spline with
+    about one degree of freedom per two years: the smooth trend can bend but cannot jump,
+    so a curved trend (a fast decline that levels off) is not taken for a step. Errors are
+    AR(p), p = 0-2 chosen by AIC (maximum likelihood). Besides the model p-value, a placebo
+    p-value (\code{step1_p_placebo}) compares the step at the given date with the steps
+    estimated at every other month (at least 12 months from the ends and from the given
+    dates): the share of placebo dates with an equal or larger t statistic. It adapts to the
+    dependence left in the series, and is the one to use for decisions. Reported for each break: the step in \% with its 95\% interval and
+    p-value (\code{step1_pct}, ...), and the trend net of the steps
+    (\code{trend_net_pct_yr}, ...). A break needs at least 12 monthly means on each side.}
   \item{PMF uncertainty (optional)}{the trend is recomputed with the contributions refitted
     to the profiles of each bootstrap run (all factors mapped); the interval of these slopes
     (\code{pmf_lo}, \code{pmf_hi}) shows the PMF uncertainty alone, and the block-bootstrap

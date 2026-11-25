@@ -16,7 +16,14 @@ default_config <- function() list(
   # key tracers kept at least as weak even with low S/N (residual oil: V, Ni)
   force_weak = c("Vanadium", "Nickel"),
   # duplicates of better-measured species, excluded: S (XRF) = sulfate/3; Na (XRF) = Na+ (IC)
-  force_bad = c("Sulfur", "Sodium")
+  force_bad = c("Sulfur", "Sodium"),
+  # known level changes tested as steps in the trends: CSN laboratory change (UC Davis; elements
+  # and ions from samples of 2015-11-20, carbon from 2016-01-01; EPA data advisory, 2022)
+  breaks = "2015-11-20",
+  # elements whose MDL rose by 2x or more in 2016 at all sites (check_mdl.R); a factor holding
+  # at least 40% of one of them is marked as exposed to the step
+  mdl_step_elements = c("Barium", "Bromine", "Calcium", "Copper", "Iron", "Lead", "Manganese",
+                        "Selenium", "Strontium")
 )
 
 log_msg <- function(dir, ...) {
@@ -321,6 +328,32 @@ run_site <- function(site, x, meta, params, cfg, out) {
       j <- match(cmp$label, sd$label)
       cmp$dn_trend <- sd$trend_pct_yr[j]; cmp$dn_trend_lo <- sd$trend_lo[j]; cmp$dn_trend_hi <- sd$trend_hi[j]
       cmp$dn_mk_p <- sd$mk_p[j]; cmp$dn_annual_ratio <- sd$annual_ratio[j]; cmp$dn_peak_month <- sd$peak_month[j]
+      # ventilation check (computed here, so cached DN results need no rerun)
+      ck <- unde::tsa_dn_check(mdn, ts_dn$summary)
+      cmp$dn_at_vc_peak <- unname(ck$peak_at_vc_peak[sd$factor[j]])
+      cmp$vc_amplitude <- ck$vc_amplitude; cmp$vc_peak_month <- ck$vc_peak_month
+      cmp$vc_trend <- ck$vc_trend_pct_yr; cmp$dn_season_flag <- ck$flag
+      log_msg(out, ck$message)
+    }
+    # steps at known dates (laboratory change), on the conventional contributions
+    if (length(cfg$breaks)) {
+      ts_st <- tryCatch(suppressWarnings(sa_tsa(m, "mass", total = total, breaks = cfg$breaks, n_boot = 200)),
+                        error = function(e) { log_msg(out, "step test failed: ", conditionMessage(e)); NULL })
+      if (!is.null(ts_st)) {
+        ss <- ts_st$summary[match(cmp$factor, ts_st$summary$factor), ]
+        cmp$step_pct <- ss$step1_pct; cmp$step_lo <- ss$step1_lo; cmp$step_hi <- ss$step1_hi; cmp$step_p <- ss$step1_p_placebo; cmp$step_p_model <- ss$step1_p
+        cmp$trend_net <- ss$trend_net_pct_yr; cmp$trend_net_lo <- ss$trend_net_lo
+        cmp$trend_net_hi <- ss$trend_net_hi; cmp$trend_net_p <- ss$trend_net_p
+      }
+      # exposure to the elements whose MDL changed: largest share of one of them in the factor
+      H <- sweep(m$H, 1, colMeans(m$W), "*")          # mean mass of each species in each factor
+      share <- sweep(H, 2, pmax(colSums(H), 1e-12), "/")
+      ex <- intersect(cfg$mdl_step_elements, colnames(H))
+      if (length(ex)) {
+        sh <- share[, ex, drop = FALSE]
+        cmp$mdl_exposure <- apply(sh, 1, max)[match(cmp$factor, rownames(H))]
+        cmp$mdl_elements <- apply(sh, 1, function(z) paste(names(z)[z >= 0.4], collapse = " "))[match(cmp$factor, rownames(H))]
+      } else { cmp$mdl_exposure <- 0; cmp$mdl_elements <- "" }
     }
     fwrite(cmp, of("trends.csv"))
     ggplot2::ggsave(of("fig_trends.png"), plot_trends(cmp), width = 8, height = 1.5 + 0.45 * p, dpi = 200)
@@ -358,6 +391,26 @@ summarise_sites <- function(res_dir, sites) {
     all[, dn_sig := dn_mk_p < 0.05]
     cat("\nTrend significance, receptor PMF vs DN-PMF (corrected tests):\n")
     print(all[, .N, by = .(corrected_sig, dn_sig)])
+    if ("step_pct" %in% names(all)) {
+      all[, exposed := mdl_exposure >= 0.4][, step_sig := step_p < 0.05][, net_sig := trend_net_p < 0.05]
+      cat("\nStep at ", paste(default_config()$breaks, collapse = ", "),
+          " (laboratory change): significant steps by exposure to the elements whose MDL changed:\n", sep = "")
+      print(all[, .(factors = .N, step_significant = sum(step_sig, na.rm = TRUE),
+                    median_step_pct = round(stats::median(step_pct, na.rm = TRUE))), by = exposed])
+      cat("\nTrend significance, corrected test vs trend net of the step:\n")
+      print(all[, .N, by = .(corrected_sig, net_sig)])
+      cat("\nFactors with a significant step:\n")
+      cat("(step p-value: placebo test, the step at the date against those at every other month)\n")
+      print(all[step_sig == TRUE, .(site, label, trend = round(trend, 1), step_pct = round(step_pct),
+                                    step_p = signif(step_p, 2), trend_net = round(trend_net, 1),
+                                    exposed, mdl_elements)])
+    }
+    if ("vc_amplitude" %in% names(all)) {
+      cat("\nVentilation check by site (DN seasonality flagged when the VC cycle dominates):\n")
+      print(all[, .(vc_amplitude = round(vc_amplitude[1], 1), vc_peak_month = vc_peak_month[1],
+                    vc_trend = round(vc_trend[1], 1), median_trend_shift = round(stats::median(dn_trend - trend, na.rm = TRUE), 1),
+                    at_vc_peak = paste0(sum(dn_at_vc_peak, na.rm = TRUE), "/", .N), flag = dn_season_flag[1]), by = site])
+    }
   }
   invisible(all)
 }

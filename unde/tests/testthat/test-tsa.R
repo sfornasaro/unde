@@ -70,3 +70,65 @@ test_that("sparse sampling (one sample every 3 or 6 days) recovers trend, cycle 
   expect_s3_class(plot_tsa(r, "A", "decomposition"), "ggplot")
   expect_error(sa_tsa(list(time = cs$time[seq(1, nrow(cs$X), 30)], X = cs$X[seq(1, nrow(cs$X), 30), ], type = "mass")), "too sparse")
 })
+
+test_that("the DN check flags a VC-dominated seasonality", {
+  set.seed(3)
+  day <- seq(as.Date("2015-01-01"), by = "day", length.out = 1100); n <- length(day)
+  ty <- as.numeric(day - day[1]) / 365.25
+  G <- cbind(exp(-0.4 * cos(2 * pi * ty) + rnorm(n, 0, .3)), exp(rnorm(n, 0, .3)))   # F1 winter peak
+  Fm <- rbind(c(5, 1, .3, 2, .1, .5), c(.3, .5, 4, .2, 2, .1))
+  vc <- 1500 * exp(1.1 * cos(2 * pi * (ty - 0.45)) + rnorm(n, 0, .2))               # VC max ~ June, max/min ~ 9
+  X <- (G %*% Fm) / (vc / mean(vc)); U <- .1 * X + .02
+  X <- pmax(X + matrix(rnorm(length(X)), n) * U, .01); colnames(X) <- colnames(U) <- paste0("S", 1:6)
+  id <- format(day, "%Y-%m-%d")
+  d <- sa_data(data.frame(Date = id, X), data.frame(Date = id, U), index_col = "Date")
+  dn <- sa_dispersion_normalize(d, stats::setNames(vc, id))
+  m <- best_model(sa_batch(dn, factors = 2, models = 2, seed = 1, max_iter = 2000))
+  ck <- tsa_dn_check(m)
+  expect_gt(ck$vc_amplitude, 3)
+  expect_true(ck$vc_peak_month %in% 5:7)
+  expect_true(ck$flag)
+  expect_lt(abs(ck$vc_trend_pct_yr), 3)
+  expect_warning(sa_tsa(m, type = "emission"), "VC cycle")
+  r <- suppressWarnings(sa_tsa(m, type = "emission"))
+  expect_true("peak_at_vc_peak" %in% names(r$summary))
+  expect_true(is.list(r$dn_check))
+  expect_null(sa_tsa(m, type = "mass")$dn_check)
+  expect_error(tsa_dn_check(best_model(sa_batch(d, factors = 2, models = 1, seed = 1, max_iter = 500))), "not dispersion")
+})
+
+test_that("a step at a known date is estimated and separated from the trend", {
+  set.seed(5)
+  day <- seq(as.Date("2010-01-01"), as.Date("2019-12-31"), by = "3 days"); n <- length(day)
+  ty <- as.numeric(day - day[1]) / 365.25
+  e <- as.numeric(stats::arima.sim(list(ar = 0.5), n)) * 0.3
+  stepf <- ifelse(day >= as.Date("2015-11-20"), log(1.5), 0)            # +50% step, no trend
+  v <- exp(0.3 * cos(2 * pi * ty) + stepf + e)
+  x <- list(time = as.POSIXct(paste(day, "00:00"), tz = "UTC"), X = cbind(F1 = v), type = "mass")
+  r <- sa_tsa(x, breaks = "2015-11-20", n_boot = 200)
+  s <- r$summary
+  expect_true(all(c("step1_pct", "step1_lo", "step1_hi", "step1_p", "step1_p_placebo", "trend_net_pct_yr") %in% names(s)))
+  expect_gt(s$step1_pct, 25); expect_lt(s$step1_pct, 80)
+  expect_lt(s$step1_lo, 50); expect_gt(s$step1_hi, 50)
+  expect_lt(s$step1_p, 0.01); expect_lt(s$step1_p_placebo, 0.05)
+  expect_lt(abs(s$trend_net_pct_yr), 3)
+  expect_gt(s$trend_pct_yr, 2)                    # the plain trend mistakes the step for a trend
+  expect_output(print(r), "2015-11-20")
+  r0 <- sa_tsa(x, breaks = "2019-06-01", n_boot = 50)       # fewer than 12 months after: NA
+  expect_true(is.na(r0$summary$step1_pct))
+  expect_error(sa_tsa(x, breaks = "not a date"))
+})
+
+test_that("a curved trend without a step is not taken for a step", {
+  set.seed(6)
+  day <- seq(as.Date("2010-01-01"), as.Date("2019-12-31"), by = "3 days"); n <- length(day)
+  ty <- as.numeric(day - day[1]) / 365.25
+  e <- as.numeric(stats::arima.sim(list(ar = 0.5), n)) * 0.3
+  lev <- -1.5 * plogis((ty - 4) / 1.2)             # steep decline that levels off (like sulfate)
+  x <- list(time = as.POSIXct(paste(day, "00:00"), tz = "UTC"), X = cbind(F1 = exp(0.3 * cos(2 * pi * ty) + lev + e)),
+            type = "mass")
+  s <- sa_tsa(x, breaks = "2015-11-20", n_boot = 50)$summary
+  expect_gt(s$step1_p_placebo, 0.05)
+  expect_lt(abs(s$step1_pct), 25)
+  expect_lt(s$trend_net_pct_yr, 0)                 # still a decline
+})

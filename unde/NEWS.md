@@ -1,3 +1,22 @@
+# unde 0.14.0
+
+- `sa_tsa()`: new `breaks` argument, steps at known dates (a change of laboratory or method,
+  an intervention, a closure). On the deseasonalized monthly means: a smooth trend (natural
+  spline) plus a level change at each date, so that a curved trend is not taken for a step,
+  with AR errors (maximum likelihood); a placebo p-value compares the step with those at every
+  other month. In simulations with no step it is significant in 5-7% of the series at the 5%
+  level, while a linear trend plus step took curvature for steps. The summary gains the step
+  in % with its interval, model and placebo p-values, and the trend net of the steps.
+- New `tsa_dn_check()`: for DN-PMF, reports the ventilation coefficient (VC) annual cycle and
+  trend and how many factors peak within a month of the VC maximum. On a log scale the
+  dilution-removed trend is the ambient trend plus the VC trend, and the dilution-removed
+  annual cycle is the ambient cycle times the VC cycle: where the VC cycle is strong (max/min > 3)
+  or more factors peak with the VC than expected by chance (binomial test), the seasonality
+  reflects the VC rather than the emissions.
+  `sa_tsa(type = "emission")` runs it, warns when the seasonality is flagged, returns it as
+  `dn_check` and adds `peak_at_vc_peak` to the summary.
+- `sa_tsa()`: a failed GAM fit no longer stops the analysis (warning, other results kept).
+
 # unde 0.13.0
 
 - `download_meteo()`: new `model` argument, default "era5". The Open-Meteo default mixes ERA5 and,

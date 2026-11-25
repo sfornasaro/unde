@@ -318,3 +318,45 @@ test_that("time-series analysis panel", {
     expect_true("combined_lo" %in% names(rv$tsa$summary)); expect_equal(ncol(tsa_table()), 12)
   })
 })
+
+test_that("time-series analysis of a DN-PMF model shows the ventilation check", {
+  set.seed(3)
+  day <- seq(as.Date("2015-01-01"), by = "day", length.out = 1100); n <- length(day)
+  ty <- as.numeric(day - day[1]) / 365.25
+  G <- cbind(exp(-0.4 * cos(2 * pi * ty) + rnorm(n, 0, .3)), exp(rnorm(n, 0, .3)))
+  Fm <- rbind(c(5, 1, .3, 2, .1, .5), c(.3, .5, 4, .2, 2, .1))
+  vc <- 1500 * exp(1.1 * cos(2 * pi * (ty - 0.45)) + rnorm(n, 0, .2))
+  X <- (G %*% Fm) / (vc / mean(vc)); U <- .1 * X + .02
+  X <- pmax(X + matrix(rnorm(length(X)), n) * U, .01); colnames(X) <- colnames(U) <- paste0("S", 1:6)
+  id <- format(day, "%Y-%m-%d")
+  d <- unde::sa_data(data.frame(Date = id, X), data.frame(Date = id, U), index_col = "Date")
+  dn <- unde::sa_dispersion_normalize(d, stats::setNames(vc, id))
+  m <- unde::best_model(unde::sa_batch(dn, factors = 2, models = 2, seed = 1, max_iter = 2000))
+  shiny::testServer(undeapp::app_server, {
+    rv$data <- dn; rv$model <- m
+    suppressWarnings(session$setInputs(total = "", tsa_type = "emission", tsa_gam = FALSE, tsa_bs = FALSE, run_tsa = 1))
+    expect_true(is.list(rv$tsa$dn_check))
+    expect_match(as.character(output$tsa_note$html), "DN-PMF")
+    expect_equal(any(grepl("^[0-9]+\\*$", unlist(tsa_table()))), any(rv$tsa$summary$peak_at_vc_peak))
+  })
+})
+
+test_that("steps at known dates appear in the time-series table", {
+  set.seed(2)
+  day <- seq(as.Date("2012-01-01"), by = "day", length.out = 1500); n <- length(day)
+  ty <- as.numeric(day - day[1]) / 365.25
+  G <- cbind(exp(0.4 * cos(2 * pi * ty) + ifelse(day >= as.Date("2014-01-01"), 0.5, 0) + rnorm(n, 0, .3)), exp(rnorm(n, 0, .3)))
+  Fm <- rbind(c(5, 1, .3, 2, .1, .5), c(.3, .5, 4, .2, 2, .1)); X <- G %*% Fm; U <- .1 * X + .02
+  X <- pmax(X + matrix(rnorm(length(X)), n) * U, .01); colnames(X) <- colnames(U) <- paste0("S", 1:6)
+  id <- format(day, "%Y-%m-%d")
+  d <- unde::sa_data(data.frame(Date = id, X), data.frame(Date = id, U), index_col = "Date")
+  m <- unde::best_model(unde::sa_batch(d, factors = 2, models = 1, seed = 1, max_iter = 2000))
+  shiny::testServer(undeapp::app_server, {
+    rv$data <- d; rv$model <- m
+    session$setInputs(total = "", tsa_type = "mass", tsa_gam = FALSE, tsa_bs = FALSE, tsa_breaks = "2014-13-01", run_tsa = 1)
+    expect_null(rv$tsa)                                   # invalid date: error, nothing computed
+    session$setInputs(tsa_breaks = "2014-01-01", run_tsa = 2)
+    expect_false(is.null(rv$tsa$summary$step1_pct))
+    expect_true(any(grepl("2014-01-01", names(tsa_table()))))
+  })
+})

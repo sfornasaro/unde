@@ -74,12 +74,30 @@ app_server <- function(input, output, session) {
     req(rv$model)
     if (isTRUE(input$tsa_bs) && is.null(rv$bs)) stop(tr("tsa_need_bs"))
     tot <- if (nzchar(input$total %||% "")) input$total else NULL
+    br <- trimws(strsplit(input$tsa_breaks %||% "", "[,; ]+")[[1]]); br <- br[nzchar(br)]
+    if (length(br)) {
+      bd <- suppressWarnings(as.Date(br, optional = TRUE))
+      if (anyNA(bd)) stop(sprintf(tr("tsa_breaks_bad"), paste(br[is.na(bd)], collapse = ", ")))
+    } else bd <- NULL
     rv$tsa <- with_progress(unde::sa_tsa(rv$model, type = input$tsa_type, total = tot, gam = isTRUE(input$tsa_gam),
-                                          bootstrap = if (isTRUE(input$tsa_bs)) rv$bs))
+                                          bootstrap = if (isTRUE(input$tsa_bs)) rv$bs, breaks = bd))
     updateSelectInput(session, "tsa_factor", choices = rv$tsa$summary$factor)
   }))
-  output$tsa_note <- renderUI(if (isTRUE(input$tsa_bs) && is.null(rv$bs))
-    tags$p(class = "small text-warning", tr("tsa_need_bs")))
+  output$tsa_note <- renderUI({
+    out <- list()
+    if (isTRUE(input$tsa_bs) && is.null(rv$bs)) out <- c(out, list(tags$p(class = "small text-warning", tr("tsa_need_bs"))))
+    ck <- rv$tsa$dn_check
+    if (!is.null(ck)) {
+      mon <- strsplit(tr("tsa_months"), ",")[[1]]
+      txt <- sprintf(tr("tsa_dn_info"), ck$vc_amplitude, mon[ck$vc_peak_month], ck$vc_trend_pct_yr)
+      if (is.finite(ck$share_at_vc_peak))
+        txt <- paste(txt, sprintf(tr("tsa_dn_share"), sum(ck$peak_at_vc_peak), length(ck$peak_at_vc_peak)))
+      txt <- paste(txt, tr(if (ck$flag) "tsa_dn_flag" else "tsa_dn_ok"))
+      out <- c(out, list(tags$div(class = paste("small p-2 mb-2 border rounded", if (ck$flag) "border-warning bg-warning-subtle" else "bg-light"),
+                                  if (ck$flag) tags$strong("\u26a0 "), txt)))
+    }
+    tagList(out)
+  })
   tsa_table <- reactive({
     s <- req(rv$tsa)$summary
     f1 <- function(v) sprintf("%+.2f", v)
@@ -88,12 +106,23 @@ app_server <- function(input, output, session) {
     tab <- data.frame(s$factor, f1(s$trend_pct_yr), ci(s$trend_lo, s$trend_hi),
                       if ("combined_lo" %in% names(s)) ci(s$combined_lo, s$combined_hi) else "",
                       signif(s$mk_p, 2), unname(dir[s$direction]), round(s$strength_annual), round(s$strength_weekly),
-                      round(s$annual_ratio, 1), s$peak_month, sprintf("%+.0f", s$weekend_effect_pct),
+                      round(s$annual_ratio, 1),
+                      if ("peak_at_vc_peak" %in% names(s)) paste0(s$peak_month, ifelse(s$peak_at_vc_peak, "*", "")) else s$peak_month,
+                      sprintf("%+.0f", s$weekend_effect_pct),
                       sprintf("%+.2f | %.1e | %.1e | %.1e", s$classic_sen_pct_yr, s$classic_mk_p,
                               s$kruskal_month_p, s$wilcoxon_weekend_p), stringsAsFactors = FALSE)
     names(tab) <- c(tr("factor"), tr("tsa_c_trend"), tr("tsa_c_ci"), tr("tsa_c_ci_pmf"), tr("tsa_c_mk"), tr("tsa_c_dir"),
                     tr("tsa_c_sa"), tr("tsa_c_sw"), tr("tsa_c_amp"), tr("tsa_c_peak"), tr("tsa_c_we"), tr("tsa_c_classic"))
     if (!"combined_lo" %in% names(s)) tab[[4]] <- NULL
+    br <- rv$tsa$settings$breaks
+    for (k in seq_along(br)) {
+      tab[[sprintf(tr("tsa_c_step"), format(br[k]))]] <-
+        ifelse(is.na(s[[paste0("step", k, "_pct")]]), "",
+               sprintf("%+.0f%% [%+.0f, %+.0f] p=%.2g", s[[paste0("step", k, "_pct")]], s[[paste0("step", k, "_lo")]],
+                       s[[paste0("step", k, "_hi")]], s[[paste0("step", k, "_p_placebo")]]))
+    }
+    if (length(br)) tab[[tr("tsa_c_net")]] <- ifelse(is.na(s$trend_net_pct_yr), "",
+                                                      sprintf("%+.2f p=%.2g", s$trend_net_pct_yr, s$trend_net_p))
     tab
   })
   output$tsa_table <- DT::renderDT(DT::datatable(tsa_table(), rownames = FALSE, selection = "none",

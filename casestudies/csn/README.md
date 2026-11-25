@@ -7,7 +7,7 @@ rolling PMF.
 
 ## Requirements
 
-R packages: unde (>= 0.13.0), data.table, clue, mgcv, ggplot2, jsonlite.
+R packages: unde (>= 0.14.0), data.table, clue, mgcv, ggplot2, jsonlite.
 Command-line tools: `unzip` and `awk` (present on macOS and Linux). Internet access.
 About 2–3 GB of free disk space for the data.
 

@@ -5,7 +5,7 @@ message: "If you use this software, please cite the article in preferred-citatio
 title: "unde: open-source receptor modelling for source apportionment"
 type: software
 license: Apache-2.0
-version: 0.13.0
+version: 0.14.0
 authors:
   - family-names: Fornasaro
     given-names: Stefano
