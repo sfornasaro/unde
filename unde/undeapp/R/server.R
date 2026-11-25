@@ -321,7 +321,7 @@ app_server <- function(input, output, session) {
     req(mdl_used(), mdl_est())
     tagList(tags$h6(class = "mt-4", tr("mdl_est_title")),
             tags$p(class = "small text-secondary", tr("mdl_est_help")),
-            DT::DTOutput("mdl_est_table"))
+            DT::DTOutput("mdl_est_table", fill = FALSE))
   })
   output$mdl_est_table <- DT::renderDT({
     e <- req(mdl_est())
