@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 250 240" width="250" height="240" role="img" aria-label="unde icon">
+  <title>unde icon</title>
+  <linearGradient id="g1036_0" gradientUnits="userSpaceOnUse" x1="8.0" y1="0" x2="238.0" y2="0"><stop offset="0" stop-color="#36a3a0" stop-opacity="1"/><stop offset="0.45" stop-color="#36a3a0" stop-opacity="1"/></linearGradient>
+  <path d="M8.0,16.0 C111.5,16.0 111.5,116.8 238.0,119.0 C111.5,121.2 111.5,46.0 8.0,46.0 A15.0,15.0 0 0 1 8.0,16.0 Z" fill="url(#g1036_0)"/>
+  <linearGradient id="g1036_1" gradientUnits="userSpaceOnUse" x1="22.0" y1="0" x2="238.0" y2="0"><stop offset="0" stop-color="#2b8a99" stop-opacity="1"/><stop offset="0.45" stop-color="#2b8a99" stop-opacity="1"/></linearGradient>
+  <path d="M22.0,74.0 C119.2,74.0 119.2,116.8 238.0,119.0 C119.2,121.2 119.2,104.0 22.0,104.0 A15.0,15.0 0 0 1 22.0,74.0 Z" fill="url(#g1036_1)"/>
+  <linearGradient id="g1036_2" gradientUnits="userSpaceOnUse" x1="8.0" y1="0" x2="238.0" y2="0"><stop offset="0" stop-color="#2a6aa0" stop-opacity="1"/><stop offset="0.45" stop-color="#2a6aa0" stop-opacity="1"/></linearGradient>
+  <path d="M8.0,134.0 C111.5,134.0 111.5,116.8 238.0,119.0 C111.5,121.2 111.5,164.0 8.0,164.0 A15.0,15.0 0 0 1 8.0,134.0 Z" fill="url(#g1036_2)"/>
+  <linearGradient id="g1036_3" gradientUnits="userSpaceOnUse" x1="22.0" y1="0" x2="238.0" y2="0"><stop offset="0" stop-color="#1b4a78" stop-opacity="1"/><stop offset="0.45" stop-color="#1b4a78" stop-opacity="1"/></linearGradient>
+  <path d="M22.0,192.0 C119.2,192.0 119.2,116.8 238.0,119.0 C119.2,121.2 119.2,222.0 22.0,222.0 A15.0,15.0 0 0 1 22.0,192.0 Z" fill="url(#g1036_3)"/>
+</svg>

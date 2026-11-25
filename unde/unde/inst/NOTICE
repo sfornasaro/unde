@@ -1,0 +1,61 @@
+unde
+====
+
+unde is distributed under the Apache License, Version 2.0.
+
+This package contains a port to R/C++ of parts of the Environmental Source
+Apportionment Toolkit (ESAT), developed by the U.S. Environmental Protection
+Agency, Office of Research and Development:
+
+    https://github.com/quanted/esat
+    Smith, D., Cyterski, M., Johnston, J. M., Wolfe, K., Parmar, R. (2024).
+    ESAT: Environmental Source Apportionment Toolkit Python package.
+    Journal of Open Source Software, 9(104), 7316. doi:10.21105/joss.07316
+
+ESAT is distributed under the Apache License, Version 2.0; a copy of its
+license is in inst/LICENSE.ESAT.
+
+Files derived from ESAT and the changes made:
+
+  src/nmf.cpp   Port of esat/model/ls_nmf.py, esat/model/ws_nmf.py,
+                esat/metrics.py and the training loops in rust/lib.rs.
+                Changed: double precision instead of float32; added an optional
+                robust fit (outlier re-weighting during the fit), which ESAT does
+                not apply; removed GPU and progress-bar code.
+  R/data.R      Port of the preprocessing in esat/data/datahandler.py.
+                Changed: rows with a missing value in either table are removed.
+  R/model.R     Port of esat/model/sa.py and esat/model/batch_sa.py.
+                Changed: initial random matrices are drawn with R's RNG; k-means
+                initialization uses stats::kmeans; parallel runs use PSOCK clusters.
+
+  R/bootstrap.R Port of esat/error/bootstrap.py.
+                Changed: every block can be drawn (ESAT never draws the last one;
+                esat_compat = TRUE reproduces it); profile statistics on the
+                bootstrap factors mapped to each base factor (assign = "mapping");
+                runs start from contributions fitted to the base profiles
+                (init_W = "fit"). The optimal block length is a port of the
+                Politis-White / Patton estimator as implemented in the Python
+                package 'recombinator' (MIT license, Michael C. Nowotny), itself
+                adapted from Andrew Patton's Matlab code.
+  R/disp.R      method = "esat": port of esat/error/displacement.py.
+                method = "pmf5": new implementation following Paatero et al.
+                (2014), not derived from ESAT.
+  R/bsdisp.R    New implementation following Paatero et al. (2014); ESAT's
+                esat/error/bs_disp.py was used as a reference for the outputs.
+
+  R/constrain.R New implementation of the EPA PMF 5.0 constrained runs. ESAT's
+                esat/rotational/constrained.py was studied but not ported (its
+                heuristic deviates from EPA PMF and has several defects, see
+                README); only its expression syntax is accepted as input.
+  R/fpeak.R     New implementation, not derived from ESAT (which has no Fpeak).
+
+The example datasets in inst/extdata (Baltimore, Baton Rouge, St. Louis, and the
+Baltimore equation-based uncertainty file) are the EPA PMF 5.0 / ESAT example datasets.
+
+
+PMF-EVLS (R/evls.R) is a reimplementation in this package of the effective-variance
+least-squares chemical mass balance of the PMF-EVLS method, following the R code of
+Dai, Q. and Hopke, P. K. (2025), doi:10.5281/zenodo.17767035, distributed under the
+Creative Commons Attribution 4.0 International licence (CC BY 4.0,
+https://creativecommons.org/licenses/by/4.0/), and the articles cited in ?sa_evls. Changes: integrated with the package's models, bootstrap and DISP results;
+profile uncertainties from DISP, BS-DISP or BS; optional "half" conversion of DISP ranges.
