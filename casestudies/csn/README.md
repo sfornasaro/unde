@@ -97,3 +97,14 @@ linear-spline refinement of the main paper. Robustness runs:
     Rscript run_csn.R run 360810124 010730023 060658001 482011039 490353006 550270001 --cores 6 --results results_kaur_harm --kaur --harmonize
     Rscript check_steps_factors.R results_kaur final
     Rscript check_steps_factors.R results_kaur_harm final
+
+## S/N and collinearity by period
+
+    Rscript tracer_sn_periods.R [results_standard] [results_final]
+
+Computes, for each site, treatment and period separated by the laboratory changes
+(before 20 Nov 2015; to 30 Sep 2018; from 1 Oct 2018), the S/N of each species as in
+EPA PMF 5.0 and ESAT and its largest R² with another species used in the fit, writes
+`paper_data/tracer_sn_periods.csv`, adds the columns `sn_p1-3` and `r2max_p1-3` to
+`paper_data/Table_S5_species.csv` and prints the tracers whose S/N fell below 3 after the
+change (criteria of Dinh et al., Atmos. Meas. Tech. 18, 6817-6833, 2025).
