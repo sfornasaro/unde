@@ -1,11 +1,12 @@
 # Citation metadata, read by GitHub ("Cite this repository") and by Zenodo.
-# preferred-citation points users to the article rather than to the code.
+# On acceptance of the article, add a preferred-citation block (type: article) so that users cite it.
 cff-version: 1.2.0
-message: "If you use this software, please cite the article in preferred-citation."
-title: "unde: open-source receptor modelling for source apportionment"
+message: "If you use this software, please cite it using these metadata (the article describing it will be added on publication)."
+title: "unde: an open-source workbench for source apportionment and time-series analysis"
 type: software
 license: Apache-2.0
-version: 0.14.0
+version: 0.15.0
+date-released: "2026-12-03"
 authors:
   - family-names: Fornasaro
     given-names: Stefano
@@ -20,26 +21,5 @@ authors:
     orcid: "https://orcid.org/0000-0001-8847-6916"
     affiliation: "University of Trieste, Department of Chemical and Pharmaceutical Sciences"
 repository-code: "https://github.com/sfornasaro/unde"
+abstract: "Offline R/Shiny workbench for positive matrix factorization (engine ported from EPA ESAT), with error estimation, a composite index for the number of factors, harmonized uncertainties across known method changes, step tests at known dates and time-series analysis of source contributions."
 keywords: [source apportionment, positive matrix factorization, PMF, receptor model, air quality, R, Shiny]
-preferred-citation:
-  type: article
-  title: "TITLE"
-  authors:
-    - family-names: Fornasaro
-      given-names: Stefano
-      orcid: "https://orcid.org/0000-0003-3057-7559"
-      affiliation: "University of Trieste, Department of Chemical and Pharmaceutical Sciences"
-    - family-names: Licen
-      given-names: Sabina
-      orcid: "https://orcid.org/0000-0002-8895-396X"
-      affiliation: "University of Trieste, Department of Chemical and Pharmaceutical Sciences"
-    - family-names: Barbieri
-      given-names: Pierluigi
-      orcid: "https://orcid.org/0000-0001-8847-6916"
-      affiliation: "University of Trieste, Department of Chemical and Pharmaceutical Sciences"
-  journal: "JOURNAL"
-  year: YEAR
-  volume: VOLUME
-  start: FIRSTPAGE
-  end: LASTPAGE
-  doi: "DOI"

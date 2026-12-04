@@ -11,8 +11,8 @@ Offline Shiny application for receptor-model source apportionment, built on the
 # the standalone installer will ship pre-compiled binaries)
 install.packages(c("Rcpp", "RcppArmadillo", "ggplot2", "patchwork", "scales", "rlang",
                    "shiny", "bslib", "DT", "plotly", "readxl", "writexl"))
-install.packages("unde_0.14.0.tar.gz", repos = NULL, type = "source")
-install.packages("undeapp_0.12.0.tar.gz", repos = NULL, type = "source")
+install.packages("unde_0.15.0.tar.gz", repos = NULL, type = "source")
+install.packages("undeapp_0.13.0.tar.gz", repos = NULL, type = "source")
 
 undeapp::run_app()            # English
 undeapp::run_app(lang = "it") # Italian

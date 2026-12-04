@@ -82,7 +82,9 @@ plot_profiles <- function(model, errors = NULL, dQmax = NULL,
   d$label <- factor(lab[d$factor], levels = lab)
   d$species <- factor(d$species, levels = colnames(model$H))
   pos <- d$concentration[d$concentration > 0]
-  floor_ <- if (length(pos)) 10^floor(log10(min(pos))) else 1e-6
+  # floor: the smallest value, but not below 1e-5 of the largest (multiplicative updates leave
+  # elements near 1e-70 that would squash the scale)
+  floor_ <- if (length(pos)) 10^floor(log10(max(min(pos), 1e-5 * max(pos)))) else 1e-6
   d$conc_plot <- pmax(d$concentration, floor_)
   # error bars
   e <- NULL
@@ -114,7 +116,7 @@ plot_profiles <- function(model, errors = NULL, dQmax = NULL,
   pc <- ggplot2::ggplot(d, ggplot2::aes(x = .data$species)) +
     ggplot2::geom_segment(ggplot2::aes(xend = .data$species, y = floor_, yend = .data$conc_plot,
                                        colour = .data$label), linewidth = 3.2, lineend = "butt") +
-    ggplot2::scale_y_log10(labels = scales::label_number(drop0trailing = TRUE)) +
+    ggplot2::scale_y_log10(labels = function(x) formatC(x, format = "g", digits = 2)) +
     .factor_scale(levels(d$label), "colour") +
     ggplot2::facet_wrap(~label, ncol = 1, strip.position = "top") +
     ggplot2::labs(x = NULL, y = "Concentration (log scale)", title = "Factor profiles") +
@@ -328,7 +330,7 @@ plot_bootstrap <- function(bs) {
   d$label <- factor(lab[d$factor], levels = lab)
   d$species <- factor(d$species, levels = colnames(bs$base$H))
   pos <- c(d$base, d$p05)[c(d$base, d$p05) > 0]
-  fl <- if (length(pos)) 10^floor(log10(min(pos, na.rm = TRUE))) else 1e-6
+  fl <- if (length(pos)) 10^floor(log10(max(min(pos, na.rm = TRUE), 1e-5 * max(pos, na.rm = TRUE)))) else 1e-6
   for (v in c("p05", "p25", "median", "p75", "p95", "base")) d[[v]] <- pmax(d[[v]], fl)
   ggplot2::ggplot(d, ggplot2::aes(x = .data$species)) +
     ggplot2::geom_linerange(ggplot2::aes(ymin = .data$p05, ymax = .data$p95), colour = .ink[["muted"]], linewidth = 0.5) +
@@ -355,7 +357,7 @@ plot_disp <- function(x, dQmax = NULL) {
   iv$label <- factor(lab[fac], levels = lab)
   iv$species <- factor(iv$species, levels = colnames(x$base$H))
   pos <- c(iv$base, iv$min)[c(iv$base, iv$min) > 0]
-  fl <- if (length(pos)) 10^floor(log10(min(pos, na.rm = TRUE))) else 1e-6
+  fl <- if (length(pos)) 10^floor(log10(max(min(pos, na.rm = TRUE), 1e-5 * max(pos, na.rm = TRUE)))) else 1e-6
   for (v in c("base", "min", "max")) iv[[v]] <- pmax(iv[[v]], fl)
   ttl <- if (inherits(x, "sa_bsdisp")) "BS-DISP intervals" else "DISP intervals"
   ggplot2::ggplot(iv, ggplot2::aes(x = .data$species)) +
@@ -576,7 +578,7 @@ plot_compare_pmf5 <- function(x, interval = c("disp", "bs"), dQmax = NULL, log =
     ggplot2::labs(x = if (log) "Concentration in the profile (log)" else "Concentration in the profile", y = NULL,
                   title = "unde vs EPA PMF 5.0", subtitle = paste0(sub, "; points: PMF5 base run and unde model")) +
     theme_unde() + ggplot2::theme(panel.grid.minor = ggplot2::element_blank())
-  if (log) g <- g + ggplot2::scale_x_log10(breaks = scales::breaks_log(4), labels = scales::label_number(drop0trailing = TRUE),
+  if (log) g <- g + ggplot2::scale_x_log10(breaks = scales::breaks_log(4), labels = function(x) formatC(x, format = "g", digits = 2),
                                            guide = ggplot2::guide_axis(check.overlap = TRUE))
   g + ggplot2::theme(panel.spacing.x = ggplot2::unit(1.2, "lines"))
 }

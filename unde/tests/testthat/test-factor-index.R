@@ -34,6 +34,8 @@ test_that("composite index: scores, lights, weights and robustness", {
   expect_equal(sum(fi$index$pct_best), 100)
   s <- fi$scores
   expect_true(all(s$light[is.na(s$score)] == "n/a"))           # DISP and CV not computed
+  # fit and residual criteria are always computed (regression test: unde 0.14.0 lost them)
+  for (id in c("gain", "beyond3", "is")) expect_true(any(is.finite(s$score[s$id == id])), info = id)
   expect_true(all(s$light[s$id == "acf" & s$factors == 3] == "red"))
   expect_false("cv" %in% fi$families)
   # weights: only the fit family -> the index equals the fit score

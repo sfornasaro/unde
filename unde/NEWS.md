@@ -1,3 +1,25 @@
+# unde 0.15.0
+
+- New `sa_harmonize()`: harmonized detection limits and uncertainties across known method
+  changes (one MDL per species, the largest of the period medians, for censoring and in the
+  uncertainty; one relative uncertainty per species). Before in the case-study scripts only.
+- New `sa_trend_check()`: trends (and steps at known dates) of the factors against those of
+  the measured species they carry, with the mean absolute difference.
+- `sa_tsa()` accepts an `sa_data` (measured species); new `tsa_species()`.
+- Startup message no longer refers to an article not yet published.
+
+# unde 0.14.1
+
+- Fixed: `sa_factor_index()` left out four criteria (Q decrease / expected decrease, the same
+  for one more factor, residuals beyond +-3, largest residual SD): a comment in 0.14.0 had
+  swallowed them, and they were shown as "not computed". Indexes computed with 0.14.0 should be
+  recomputed (`sa_factor_index()` on the saved exploration, no new runs needed).
+- Fixed: log-scale axes of `plot_profiles()` and `plot_pmf5_comparison()` labelled small
+  concentrations as 0; labels now keep two significant digits. The lower end of the
+  profile axis is now at most five decades below the largest value, so that elements left
+  near zero by the multiplicative updates no longer compress the scale; the same in
+  `plot_bootstrap()` and `plot_disp()`.
+
 # unde 0.14.0
 
 - `sa_tsa()`: new `breaks` argument, steps at known dates (a change of laboratory or method,
@@ -16,6 +38,8 @@
   `sa_tsa(type = "emission")` runs it, warns when the seasonality is flagged, returns it as
   `dn_check` and adds `peak_at_vc_peak` to the summary.
 - `sa_tsa()`: a failed GAM fit no longer stops the analysis (warning, other results kept).
+- Composite index: when the expected Q is not positive (too many factors for the data) the
+  Q/Qexp criterion gets the worst score instead of a NaN warning.
 
 # unde 0.13.0
 

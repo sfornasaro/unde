@@ -17,9 +17,27 @@ default_config <- function() list(
   force_weak = c("Vanadium", "Nickel"),
   # duplicates of better-measured species, excluded: S (XRF) = sulfate/3; Na (XRF) = Na+ (IC)
   force_bad = c("Sulfur", "Sodium"),
+  # species with a network-wide step at the 2015 laboratory change (check_steps_species.R) that
+  # would otherwise be strong: demoted to weak with the option --lab-weak (bad ones stay bad)
+  lab_weak = NULL,
+  # harmonized uncertainties across the laboratory change (option --harmonize): one MDL per
+  # species for the whole period, the larger of the median MDLs before and after the break,
+  # used for censoring and uncertainty, and one relative analytical uncertainty per species
+  # (median of reported uncertainty / value above 3 MDL), so that the weights of the fit do not
+  # change at the break (censoring at the highest detection limit, Helsel 2012)
+  harmonize = FALSE,
+  # species whose measured values (not only their MDL) change stepwise at the laboratory change
+  # at most sites (check_steps_species.R on harmonized data): excluded with the option --lab-bad
+  lab_bad = NULL,
+  # concentration corrections of Kaur et al. (2024, Aerosol Sci. Technol. 58:1318, Table S5),
+  # from collocated IMPROVE sites: ions of the DRI period (2015-11-20 to 2018-09-30) and EC of
+  # the Sunset period (from 2018-10-01); option --kaur
+  kaur = FALSE,
   # known level changes tested as steps in the trends: CSN laboratory change (UC Davis; elements
   # and ions from samples of 2015-11-20, carbon from 2016-01-01; EPA data advisory, 2022)
-  breaks = "2015-11-20",
+  # second date: ions back from the DRI laboratory, carbon to Sunset analyzers, XRF protocol
+  # (2018-10-01; Kaur et al. 2024, Zhang et al. 2025)
+  breaks = c("2015-11-20", "2018-10-01"),
   # elements whose MDL rose by 2x or more in 2016 at all sites (check_mdl.R); a factor holding
   # at least 40% of one of them is marked as exposed to the step
   mdl_step_elements = c("Barium", "Bromine", "Calcium", "Copper", "Iron", "Lead", "Manganese",
@@ -167,13 +185,30 @@ prepare_site <- function(x, params, cfg, out) {
   short <- make.unique(short, sep = "_")
   if (!is.null(total) && total %in% pn) { short[pn == total] <- "PM2.5"; total <- "PM2.5" } else total <- NULL
   x[, species := short[match(param_name, pn)]]
+  if (isTRUE(cfg$kaur)) x <- kaur_correct(x, out)
   # uncertainty: below MDL -> MDL/2 with 5/6 MDL (Polissar et al. 1998); otherwise the
   # reported uncertainty plus one third of the MDL; without a reported uncertainty, 10% + MDL/3
   x[, mdl := fifelse(is.finite(MDL) & MDL > 0, MDL, NA_real_)]
-  x[, below := is.finite(mdl) & FactValue < mdl]
-  x[, conc := fifelse(below, mdl / 2, FactValue)]
-  x[, unc := fifelse(below, 5 / 6 * mdl,
-                     fifelse(is.finite(Unc) & Unc > 0, Unc, 0.1 * pmax(FactValue, 0)) + fifelse(is.finite(mdl), mdl / 3, 0))]
+  if (isTRUE(cfg$harmonize) && length(cfg$breaks)) {
+    brk <- sort(as.Date(cfg$breaks))
+    x[, period := findInterval(date, brk)]
+    hm <- x[, .(m = stats::median(mdl, na.rm = TRUE)), by = .(species, period)][, .(mdl_h = max(m, na.rm = TRUE)), by = species]
+    x[hm, mdl_h := i.mdl_h, on = "species"]
+    x[!is.finite(mdl_h), mdl_h := NA_real_]
+    ef <- x[is.finite(Unc) & Unc > 0 & is.finite(mdl_h) & FactValue > 3 * mdl_h,
+            .(ef = stats::median(Unc / FactValue)), by = species]
+    x[ef, ef := i.ef, on = "species"]
+    x[!is.finite(ef), ef := 0.1]
+    x[, below := is.finite(mdl_h) & FactValue < mdl_h]
+    x[, conc := fifelse(below, mdl_h / 2, FactValue)]
+    x[, unc := fifelse(below, 5 / 6 * mdl_h, ef * pmax(FactValue, 0) + fifelse(is.finite(mdl_h), mdl_h / 3, 0))]
+    log_msg(out, "harmonized uncertainties: one MDL per species (the larger of the period medians) and one relative uncertainty per species, across ", paste(format(brk), collapse = " and "))
+  } else {
+    x[, below := is.finite(mdl) & FactValue < mdl]
+    x[, conc := fifelse(below, mdl / 2, FactValue)]
+    x[, unc := fifelse(below, 5 / 6 * mdl,
+                       fifelse(is.finite(Unc) & Unc > 0, Unc, 0.1 * pmax(FactValue, 0)) + fifelse(is.finite(mdl), mdl / 3, 0))]
+  }
   x[!is.finite(unc) | unc <= 0, unc := pmax(0.1 * abs(conc), 1e-4)]
   cw <- dcast(x, date ~ species, value.var = "conc", fun.aggregate = mean)
   uw <- dcast(x, date ~ species, value.var = "unc", fun.aggregate = mean)
@@ -204,6 +239,10 @@ prepare_site <- function(x, params, cfg, out) {
   weak <- setdiff(intersect(weak[!is.na(weak)], sp_all), bad)
   fw <- intersect(cfg$force_weak, sp_all); fb <- intersect(cfg$force_bad, sp_all)
   bad <- union(setdiff(bad, fw), fb); weak <- setdiff(union(weak, fw), fb)
+  lb <- setdiff(intersect(cfg$lab_bad, sp_all), bad)
+  if (length(lb)) { bad <- union(bad, lb); weak <- setdiff(weak, lb); log_msg(out, "bad (measured values step at the laboratory change): ", paste(lb, collapse = ", ")) }
+  lw <- setdiff(intersect(cfg$lab_weak, sp_all), c(bad, weak))
+  if (length(lw)) { weak <- union(weak, lw); log_msg(out, "weak (step at the laboratory change): ", paste(lw, collapse = ", ")) }
   if (length(fw)) log_msg(out, "kept as weak (key tracers): ", paste(fw, collapse = ", "))
   if (length(fb)) log_msg(out, "excluded (duplicates): ", paste(fb, collapse = ", "))
   if (length(bad)) d <- set_category(d, bad, "bad")
@@ -342,6 +381,8 @@ run_site <- function(site, x, meta, params, cfg, out) {
       if (!is.null(ts_st)) {
         ss <- ts_st$summary[match(cmp$factor, ts_st$summary$factor), ]
         cmp$step_pct <- ss$step1_pct; cmp$step_lo <- ss$step1_lo; cmp$step_hi <- ss$step1_hi; cmp$step_p <- ss$step1_p_placebo; cmp$step_p_model <- ss$step1_p
+        for (k in seq_along(cfg$breaks)[-1]) for (q in c("pct", "lo", "hi", "p_placebo", "p"))
+          cmp[[sprintf("step%d_%s", k, q)]] <- ss[[sprintf("step%d_%s", k, q)]]
         cmp$trend_net <- ss$trend_net_pct_yr; cmp$trend_net_lo <- ss$trend_net_lo
         cmp$trend_net_hi <- ss$trend_net_hi; cmp$trend_net_p <- ss$trend_net_p
       }
@@ -413,4 +454,32 @@ summarise_sites <- function(res_dir, sites) {
     }
   }
   invisible(all)
+}
+
+
+# Kaur et al. 2024, Table S5: y_adj = m3 * y + b3 by concentration bin (ug/m3) of the CSN value
+kaur_table <- function() list(
+  "Sulfate"       = list(period = c("2015-11-20", "2018-09-30"), upper = c(0.5, 1, Inf),
+                         m3 = c(1.254, 1.116, 1.010), b3 = c(-0.027, 0.012, 0.092)),
+  "Total Nitrate" = list(period = c("2015-11-20", "2018-09-30"), upper = c(0.5, 1, 5, Inf),
+                         m3 = c(1.202, 1.610, 1.103, 1), b3 = c(0.013, -0.292, 0.062, 0)),
+  "Ammonium Ion"  = list(period = c("2015-11-20", "2018-09-30"), upper = c(0.5, Inf),
+                         m3 = c(1.106, 0.992), b3 = c(0.014, 0.110)),
+  "EC"            = list(period = c("2018-10-01", "2100-01-01"), upper = c(0.5, 1, Inf),
+                         m3 = c(0.985, 0.818, 0.749), b3 = c(-0.034, 0.093, 0.183)))
+
+kaur_correct <- function(x, out) {
+  for (sp in names(kaur_table())) {
+    k <- kaur_table()[[sp]]
+    i <- which(x$species == sp & x$date >= as.Date(k$period[1]) & x$date <= as.Date(k$period[2]) & is.finite(x$FactValue))
+    if (!length(i)) { log_msg(out, "Kaur correction: no ", sp, " in the period"); next }
+    b <- findInterval(x$FactValue[i], c(-Inf, k$upper), left.open = TRUE)
+    b <- pmin(pmax(b, 1), length(k$m3))
+    old <- x$FactValue[i]
+    x$FactValue[i] <- k$m3[b] * old + k$b3[b]
+    if ("Unc" %in% names(x)) x$Unc[i] <- k$m3[b] * x$Unc[i]
+    log_msg(out, sprintf("Kaur correction: %s, %d values, median change %+.1f%%", sp, length(i),
+                         100 * stats::median((x$FactValue[i] - old) / pmax(abs(old), 1e-6))))
+  }
+  x
 }

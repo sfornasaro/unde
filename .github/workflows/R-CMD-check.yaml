@@ -1,15 +1,12 @@
 # Checks both packages on macOS, Windows and Linux.
-# While the repository is private the check runs only by hand (Actions tab ->
-# R-CMD-check -> Run workflow), to save the free Actions minutes; the "os" menu
-# chooses the system (Linux by default, which costs the fewest minutes).
-# When the repository becomes public, replace the "on:" block with:
-#   on:
-#     push:
-#       branches: [main]
-#     pull_request:
-#     workflow_dispatch:
+# Runs on every push to main and on pull requests (all three systems), and by hand
+# (Actions tab -> R-CMD-check -> Run workflow), where the "os" menu chooses the system.
+# Public repository: Actions minutes are free.
 name: R-CMD-check
 on:
+  push:
+    branches: [main]
+  pull_request:
   workflow_dispatch:
     inputs:
       os:

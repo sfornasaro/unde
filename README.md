@@ -9,10 +9,12 @@ number of factors with cross-validation and a composite index, dispersion-normal
 PMF-EVLS uncertainty of the contributions, rolling PMF and time-series analysis of the
 contributions.
 
-> **How to cite.** If you use this software in a publication, please cite the article
-> that describes it: *Fornasaro, S.; Licen, S.; Barbieri, P. (YEAR). TITLE. JOURNAL, VOLUME, PAGES.
-> https://doi.org/DOI*. In R: `citation("unde")`. Please also cite the original
-> articles of the methods you use.
+> **How to cite.** If you use this software in a publication, please cite it as
+> *Fornasaro, S.; Licen, S.; Barbieri, P. (2026). unde: an open-source workbench for source
+> apportionment and time-series analysis (version 0.15.0). Zenodo. https://doi.org/ZENODO_DOI*
+> (GitHub: "Cite this repository"; in R: `citation("unde")`). The article that describes
+> the software is under review; this note will point to it on publication. Please also cite
+> the original articles of the methods you use.
 
 ## Contents
 

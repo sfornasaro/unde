@@ -23,6 +23,26 @@ tsa_contributions <- function(model, type = c("mass", "normalized", "emission"),
   list(time = time, X = as.matrix(X), type = type)
 }
 
+#' Measured species series for time-series analysis
+#'
+#' The concentrations of an \code{sa_data} in the form taken by \code{\link{sa_tsa}}, so that
+#' the trends and steps of the measured species can be computed exactly as those of the factors
+#' (see also \code{\link{sa_trend_check}}). Values at or below zero are handled as for the
+#' factors (a small offset before the logarithm).
+#'
+#' @param data An \code{sa_data} with dates as sample identifiers.
+#' @param species Species to keep (default all).
+#' @return A list with \code{time} (POSIXct) and \code{X} (samples x species).
+#' @export
+tsa_species <- function(data, species = NULL) {
+  stopifnot(inherits(data, "sa_data"))
+  time <- parse_sample_dates(rownames(data$conc))
+  if (is.null(time)) stop("The sample identifiers are not dates: time-series analysis needs them.")
+  X <- data$conc
+  if (!is.null(species)) X <- X[, species, drop = FALSE]
+  list(time = time, X = X, type = "measured")
+}
+
 # ---- statistics ---------------------------------------------------------------
 
 # Sen's slope (median of pairwise slopes); t in years
@@ -161,7 +181,9 @@ tsa_contributions <- function(model, type = c("mass", "normalized", "emission"),
 #'     combined in quadrature with 1.96 SD of the bootstrap slopes) both.}
 #' }
 #'
-#' @param x An \code{sa_model}, or the output of \code{\link{tsa_contributions}}.
+#' @param x An \code{sa_model}, an \code{sa_data} (the measured species, see
+#'   \code{\link{tsa_species}}; \code{factors} then selects species), or the output of
+#'   \code{\link{tsa_contributions}}.
 #' @param type,total Passed to \code{tsa_contributions} when \code{x} is a model.
 #' @param factors Factors to analyse (names or indices; default all).
 #' @param gam Fit the GAM trend (needs the mgcv package).
@@ -195,7 +217,7 @@ sa_tsa <- function(x, type = c("mass", "normalized", "emission"), total = NULL, 
     if (anyNA(breaks)) stop("breaks: dates as Date or \"YYYY-MM-DD\".")
   }
   model <- if (inherits(x, "sa_model")) x else NULL
-  cs <- if (!is.null(model)) tsa_contributions(model, type, total) else x
+  cs <- if (!is.null(model)) tsa_contributions(model, type, total) else if (inherits(x, "sa_data")) tsa_species(x) else x
   X <- cs$X
   if (is.null(factors)) factors <- colnames(X)
   if (is.numeric(factors)) factors <- colnames(X)[factors]

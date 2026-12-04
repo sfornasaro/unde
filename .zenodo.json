@@ -1,7 +1,7 @@
 {
-  "title": "unde: open-source receptor modelling for source apportionment",
+  "title": "unde: an open-source workbench for source apportionment and time-series analysis",
   "upload_type": "software",
-  "description": "R packages unde (engine) and undeapp (offline Shiny application), both under the Apache License 2.0, for receptor-model source apportionment, with the synthetic benchmark used in the article. Please cite the article (see related identifiers), not only this archive.",
+  "description": "R packages unde (engine) and undeapp (offline Shiny application), both under the Apache License 2.0, for positive matrix factorization and source apportionment: engine ported from EPA ESAT, error estimation, composite index for the number of factors, harmonized uncertainties across known method changes, step tests at known dates and time-series analysis of source contributions. Includes the scripts of the synthetic benchmark and of the CSN case study.",
   "creators": [
     {
       "name": "Fornasaro, Stefano",
@@ -29,11 +29,12 @@
     "R",
     "Shiny"
   ],
+  "version": "0.15.0",
   "related_identifiers": [
     {
-      "identifier": "DOI",
+      "identifier": "https://github.com/sfornasaro/unde",
       "relation": "isSupplementTo",
-      "resource_type": "publication-article"
+      "resource_type": "software"
     }
   ]
 }

@@ -20,7 +20,9 @@ sa_tsa(
 )
 }
 \arguments{
-\item{x}{An \code{sa_model}, or the output of \code{\link{tsa_contributions}}.}
+\item{x}{An \code{sa_model}, an \code{sa_data} (the measured species, see
+\code{\link{tsa_species}}; \code{factors} then selects species), or the output of
+\code{\link{tsa_contributions}}.}
 
 \item{type, total}{Passed to \code{tsa_contributions} when \code{x} is a model.}
 

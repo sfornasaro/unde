@@ -1,12 +1,15 @@
 bibentry(
-  bibtype = "Article",
-  header = "To cite unde in publications, please cite the article that describes it:",
-  title = "TITLE",
-  author = c(person("Stefano", "Fornasaro", comment = c(ORCID = "0000-0003-3057-7559")), person("Sabina", "Licen", comment = c(ORCID = "0000-0002-8895-396X")), person("Pierluigi", "Barbieri", comment = c(ORCID = "0000-0001-8847-6916"))),
-  journal = "JOURNAL",
-  year = "YEAR",
-  volume = "VOLUME",
-  pages = "PAGES",
-  doi = "DOI",
-  textVersion = "Fornasaro, S.; Licen, S.; Barbieri, P. (YEAR). TITLE. JOURNAL, VOLUME, PAGES. https://doi.org/DOI"
+  bibtype = "Manual",
+  header = "To cite unde in publications, please use:",
+  title = "unde: an open-source workbench for source apportionment and time-series analysis",
+  author = c(person("Stefano", "Fornasaro", comment = c(ORCID = "0000-0003-3057-7559")),
+             person("Sabina", "Licen", comment = c(ORCID = "0000-0002-8895-396X")),
+             person("Pierluigi", "Barbieri", comment = c(ORCID = "0000-0001-8847-6916"))),
+  year = "2026",
+  note = paste("R package version", meta$Version),
+  url = "https://github.com/sfornasaro/unde",
+  textVersion = paste0("Fornasaro, S.; Licen, S.; Barbieri, P. (2026). unde: an open-source workbench for ",
+                       "source apportionment and time-series analysis. R package version ", meta$Version,
+                       ". https://github.com/sfornasaro/unde")
 )
+# On publication of the article, add a bibentry(bibtype = "Article", ...) before this one.

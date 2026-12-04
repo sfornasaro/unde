@@ -61,7 +61,9 @@ factor_index_criteria <- function() {
     (t$cv - t$cv[i]) / ifelse(is.finite(se) && se > 0, se, NA)
   } else rep(NA_real_, nrow(t))
   rs <- t$resid_struct
-  list(qqexp = abs(log(t$Q_robust_Qexp)), gain = .gain_ratio(t), `next` = c(.gain_ratio(t)[-1], NA), beyond3 = t$pct_beyond3, is = t$IS,
+  # qqexp: Qexp <= 0 (too many factors for the data) gets the worst value
+  list(qqexp = ifelse(is.finite(t$Q_robust_Qexp) & t$Q_robust_Qexp > 0, abs(log(pmax(t$Q_robust_Qexp, 1e-12))), 99),
+       gain = .gain_ratio(t), `next` = c(.gain_ratio(t)[-1], NA), beyond3 = t$pct_beyond3, is = t$IS,
        ks = t$pct_species_KS, struct = if (!is.null(rs) && any(is.finite(rs))) rs / min(rs, na.rm = TRUE) else NA,
        acf = if (!is.null(t$resid_acf1) && any(is.finite(t$resid_acf1))) t$resid_acf1 - min(t$resid_acf1, na.rm = TRUE) else NA,
        bs = t$bs_min_mapped, disp = t$disp_swaps, dispdq = if (!is.null(t$disp_dQ_decrease_pct)) pmax(-t$disp_dQ_decrease_pct, 0) else NA,

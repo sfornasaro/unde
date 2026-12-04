@@ -1,5 +1,31 @@
+# undeapp 0.13.0
+
+- Data tab: option to harmonize MDLs and uncertainties at known dates (`unde::sa_harmonize()`):
+  with the reported uncertainties as uncertainty file, a file with the MDL of each sample and
+  the dates of the changes; new "Harmonization" panel with the MDLs by period, the harmonized
+  MDL and the relative uncertainty of each species. The dates are carried to the time-series tab.
+- Time-series tab: "Check against the measured species" (`unde::sa_trend_check()`): trends and
+  steps of each factor against those of the species it carries, computed on the concentrations
+  as reported, with the mean absolute difference.
+- Requires unde 0.15.0.
+
+# undeapp 0.12.1
+
+- Fixed: the plot selector of the time-series tab and the plot itself shared the same id
+  (`tsa_plot`); the selector is now `tsa_plot_type`.
+- Requires unde 0.14.1 (readable log-scale axis labels in the profile plots).
+
 # undeapp 0.12.0
 
+- Fixed: the MDL / error fraction table kept the values of the first concentration file after
+  another file was uploaded, and was still shown with an example or an uncertainty file. A new
+  file now starts from an empty table, and the table is shown only when the uncertainties are
+  computed from it.
+- Fixed: a long table could run over the content below it in the same tab (for example the
+  MDL estimates under the MDL table); tables now take their natural height and the tab scrolls.
+- Clearer messages when MDL or error fraction are missing (how to fix it), and columns with no
+  values at all (a species not measured at that site) are marked "no values: remove from the
+  file" in the table and named in the error.
 - Time series: optional known dates; the table shows the step at each date and the trend net
   of the steps.
 - Time series, DN-PMF: a box above the table reports the ventilation check (VC annual cycle,

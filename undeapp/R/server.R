@@ -4,7 +4,8 @@ app_server <- function(input, output, session) {
   rv <- reactiveValues(data = NULL, batch = NULL, model = NULL, bs = NULL, disp = NULL,
                        bsdisp = NULL, fpeak = NULL, constrained = NULL, constraints = NULL,
                        explore = NULL, mdl = NULL, met = NULL, saved = list(), evls = NULL, rolling = NULL,
-                       fi_criteria = NULL, fi_weights = NULL, tsa = NULL)
+                       fi_criteria = NULL, fi_weights = NULL, tsa = NULL,
+                       data_meas = NULL, tc = NULL)
 
   guard <- function(expr) {
     tryCatch(expr, error = function(e) {
@@ -14,6 +15,13 @@ app_server <- function(input, output, session) {
     })
   }
   with_progress <- function(expr) withProgress(message = tr("running"), value = 0.3, expr)
+  parse_dates <- function(txt) {
+    br <- trimws(strsplit(txt %||% "", "[,; ]+")[[1]]); br <- br[nzchar(br)]
+    if (!length(br)) return(NULL)
+    bd <- suppressWarnings(as.Date(br, optional = TRUE))
+    if (anyNA(bd)) stop(sprintf(tr("tsa_breaks_bad"), paste(br[is.na(bd)], collapse = ", ")), call. = FALSE)
+    bd
+  }
   categories <- reactive({
     req(rv$data); stats::setNames(rv$data$metrics$Category, rownames(rv$data$metrics))
   })
@@ -35,6 +43,7 @@ app_server <- function(input, output, session) {
 
   # ================================================================ data
   observeEvent(input$load, guard({
+    meas <- NULL                               # measured data, kept when the data are harmonized
     if (input$src == "example") {
       f <- example_files(input$example)
       d <- unde::sa_data(f[1], f[2])
@@ -55,16 +64,28 @@ app_server <- function(input, output, session) {
                  error = function(e) { bslib::nav_select("data_tabs", "mdl"); stop(e) })
       }
       d <- unde::sa_data(cdf, udf, index_col = idx)
+      if (input$unc_mode == "file" && isTRUE(input$harm)) {
+        bd <- parse_dates(input$harm_breaks)
+        if (is.null(bd)) stop(tr("harm_need_dates"), call. = FALSE)
+        if (is.null(input$harm_mdl_file)) stop(tr("harm_need_mdl"), call. = FALSE)
+        mdf <- read_any(input$harm_mdl_file$datapath, input$harm_mdl_file$name)
+        meas <- d
+        d <- unde::sa_harmonize(d, mdf, breaks = bd, index_col = idx)
+      }
     }
     if (isTRUE(input$replace_missing)) d <- unde::sa_replace_missing(d)
     if (isTRUE(input$dn)) d <- dn_normalize(d, rv$met)
     rv$data <- d; rv$batch <- NULL; rv$model <- NULL; invalidate_results()
+    rv$data_meas <- meas
     sp <- rownames(d$metrics)
     updateSelectizeInput(session, "weak", choices = sp, selected = character(0))
     updateSelectizeInput(session, "bad", choices = sp, selected = character(0))
     updateSelectInput(session, "total", choices = c(stats::setNames("", tr("none")), sp))
     updateSelectizeInput(session, "ts_species", choices = sp, selected = sp[1:min(3, length(sp))])
-    bslib::nav_select("data_tabs", if (!is.null(d$dn)) "dn" else "metrics")
+    updateSelectizeInput(session, "tc_species", choices = sp, selected = character(0))
+    if (!is.null(d$harmonized) && !nzchar(input$tsa_breaks %||% ""))
+      updateTextInput(session, "tsa_breaks", value = paste(format(d$breaks), collapse = ", "))
+    bslib::nav_select("data_tabs", if (!is.null(d$dn)) "dn" else if (!is.null(d$harmonized)) "harm" else "metrics")
     showNotification(tr("data_loaded"), type = "message")
   }))
 
@@ -74,11 +95,7 @@ app_server <- function(input, output, session) {
     req(rv$model)
     if (isTRUE(input$tsa_bs) && is.null(rv$bs)) stop(tr("tsa_need_bs"))
     tot <- if (nzchar(input$total %||% "")) input$total else NULL
-    br <- trimws(strsplit(input$tsa_breaks %||% "", "[,; ]+")[[1]]); br <- br[nzchar(br)]
-    if (length(br)) {
-      bd <- suppressWarnings(as.Date(br, optional = TRUE))
-      if (anyNA(bd)) stop(sprintf(tr("tsa_breaks_bad"), paste(br[is.na(bd)], collapse = ", ")))
-    } else bd <- NULL
+    bd <- parse_dates(input$tsa_breaks)
     rv$tsa <- with_progress(unde::sa_tsa(rv$model, type = input$tsa_type, total = tot, gam = isTRUE(input$tsa_gam),
                                           bootstrap = if (isTRUE(input$tsa_bs)) rv$bs, breaks = bd))
     updateSelectInput(session, "tsa_factor", choices = rv$tsa$summary$factor)
@@ -127,11 +144,59 @@ app_server <- function(input, output, session) {
   })
   output$tsa_table <- DT::renderDT(DT::datatable(tsa_table(), rownames = FALSE, selection = "none",
                                                  options = list(dom = "t", ordering = FALSE, scrollX = TRUE)))
+  # ---- check of factor trends against the measured species
+  observeEvent(rv$model, rv$tc <- NULL)
+  observeEvent(input$run_tc, guard({
+    req(rv$model, rv$data)
+    tot <- if (nzchar(input$total %||% "")) input$total else NULL
+    sp <- input$tc_species; if (!length(sp)) sp <- NULL
+    meas <- rv$data_meas %||% rv$data
+    rv$tc <- with_progress(unde::sa_trend_check(rv$model, meas, species = sp, min_share = (input$tc_share %||% 50) / 100,
+                                                breaks = parse_dates(input$tsa_breaks),
+                                                type = if (input$tsa_type == "emission") "mass" else input$tsa_type,
+                                                total = tot, n_boot = 200))
+  }))
+  output$tc_note <- renderUI({
+    x <- req(rv$tc)
+    tags$p(class = "small", sprintf(tr("tc_mad"), attr(x, "mean_abs_diff")))
+  })
+  output$tc_table <- DT::renderDT({
+    x <- as.data.frame(unclass(req(rv$tc)))
+    f1 <- function(v) ifelse(is.na(v), "", sprintf("%+.1f", v))
+    tab <- data.frame(x$species, x$factor, x$share_pct, f1(x$species_trend_pct_yr), f1(x$factor_trend_pct_yr),
+                      f1(x$difference), stringsAsFactors = FALSE)
+    names(tab) <- c(tr("tc_c_species"), tr("tc_c_factor"), tr("tc_c_share"), tr("tc_c_sp_trend"),
+                    tr("tc_c_f_trend"), tr("tc_c_diff"))
+    br <- attr(rv$tc, "breaks")
+    for (k in seq_along(br))
+      tab[[sprintf(tr("tc_c_step"), format(br[k]))]] <-
+        sprintf("%s / %s", f1(x[[paste0("species_step", k, "_pct")]]), f1(x[[paste0("factor_step", k, "_pct")]]))
+    DT::datatable(tab, rownames = FALSE, selection = "none", options = list(dom = "t", ordering = FALSE, scrollX = TRUE))
+  })
+
+  # ---- harmonization summary
+  output$harm_note <- renderUI({
+    h <- rv$data$harmonized
+    if (is.null(h)) return(tags$p(class = "small text-secondary", tr("harm_none")))
+    tags$p(class = "small", sprintf(tr("harm_done"), paste(format(rv$data$breaks), collapse = ", ")))
+  })
+  output$harm_table <- DT::renderDT({
+    h <- req(rv$data$harmonized)
+    num <- vapply(h, is.numeric, TRUE)
+    h[num] <- lapply(h[num], function(v) signif(v, 3))
+    names(h)[names(h) == "species"] <- tr("species")
+    names(h)[names(h) == "mdl_harmonized"] <- tr("harm_c_mdl")
+    names(h)[names(h) == "rel_unc"] <- tr("harm_c_rel")
+    names(h)[names(h) == "pct_below_before"] <- tr("harm_c_below_before")
+    names(h)[names(h) == "pct_below_after"] <- tr("harm_c_below_after")
+    DT::datatable(h, rownames = FALSE, selection = "none", options = list(dom = "t", pageLength = 100, scrollX = TRUE))
+  })
+
   output$tsa_summary_plot <- renderPlot(unde::plot_tsa(req(rv$tsa), type = "summary"), res = 96)
   output$tsa_plot <- renderPlot({
     x <- req(rv$tsa); f <- req(input$tsa_factor)
-    validate(need(input$tsa_plot != "trend" || !is.null(x$gam[[f]]), tr("tsa_no_gam")))
-    unde::plot_tsa(x, f, input$tsa_plot)
+    validate(need(input$tsa_plot_type != "trend" || !is.null(x$gam[[f]]), tr("tsa_no_gam")))
+    unde::plot_tsa(x, f, input$tsa_plot_type)
   }, res = 96)
   output$dl_tsa <- downloadHandler(
     filename = function() paste0("unde-time-series-", format(Sys.time(), "%Y%m%d-%H%M"), ".xlsx"),
@@ -269,11 +334,16 @@ app_server <- function(input, output, session) {
     req(input$conc_file)
     read_any(input$conc_file$datapath, input$conc_file$name)
   })
+  mdl_key <- reactiveVal(NULL)          # the file the MDL table belongs to
   observe({
     cdf <- conc_df()
     idx <- if (nzchar(input$index_col %||% "")) input$index_col else guess_index(cdf)
     sp <- conc_species(cdf, idx)
-    old <- isolate(rv$mdl)
+    # values are kept only for the same file (a change of the identifier column); a new file
+    # starts from an empty table
+    key <- paste(input$conc_file$name, input$conc_file$datapath)
+    old <- if (identical(isolate(mdl_key()), key)) isolate(rv$mdl) else NULL
+    mdl_key(key)
     tab <- data.frame(species = sp, MDL = NA_real_, EF_pct = NA_real_, source = NA_character_,
                       stringsAsFactors = FALSE)
     if (!is.null(old)) { i <- match(sp, old$species); tab$MDL <- old$MDL[i]; tab$EF_pct <- old$EF_pct[i]
@@ -313,10 +383,10 @@ app_server <- function(input, output, session) {
     showNotification(sprintf(tr("mdl_estimated"), sum(fill)), type = "message")
   }))
   output$mdl_est_box <- renderUI({
-    req(mdl_est())
+    req(mdl_used(), mdl_est())
     tagList(tags$h6(class = "mt-4", tr("mdl_est_title")),
             tags$p(class = "small text-secondary", tr("mdl_est_help")),
-            DT::DTOutput("mdl_est_table"))
+            DT::DTOutput("mdl_est_table", fill = FALSE))
   })
   output$mdl_est_table <- DT::renderDT({
     e <- req(mdl_est())
@@ -345,7 +415,9 @@ app_server <- function(input, output, session) {
       rv$mdl <- tab
     }
   })
+  mdl_used <- reactive(identical(input$src, "files") && identical(input$unc_mode, "calc"))
   output$mdl_table <- DT::renderDT({
+    validate(need(mdl_used(), tr("mdl_not_used")))
     req(rv$mdl)
     tab <- rv$mdl
     miss_mdl <- is.na(tab$MDL) | tab$MDL <= 0
@@ -357,6 +429,10 @@ app_server <- function(input, output, session) {
                          ifelse(tab$source == "manual", tr("src_manual"), ifelse(tab$source == "file", tr("src_file"), tab$source))))
     tab$status <- ifelse(miss_mdl & miss_ef, tr("miss_both"), ifelse(miss_mdl, tr("miss_mdl"),
                          ifelse(miss_ef, tr("miss_ef"), ifelse(est, tr("ok_estimated"), "OK"))))
+    cdf <- tryCatch(conc_df(), error = function(e) NULL)
+    if (!is.null(cdf)) {
+      tab$status[tab$species %in% empty_species(cdf, tab$species)] <- tr("no_values")
+    }
     tab$source <- src
     tab <- tab[c("species", "MDL", "EF_pct", "status", "source")]
     names(tab) <- c(tr("species"), "MDL", "EF (%)", tr("status"), tr("mdl_source"))
@@ -902,6 +978,8 @@ app_server <- function(input, output, session) {
       updateSelectizeInput(session, "bad", choices = sp, selected = sp[m$Category == "bad"])
       updateSelectInput(session, "total", choices = c(stats::setNames("", tr("none")), sp), selected = rv$data$total %||% "")
       updateSelectizeInput(session, "ts_species", choices = sp, selected = sp[1:min(3, length(sp))])
+      updateSelectizeInput(session, "tc_species", choices = sp, selected = character(0))
+      if (!is.null(rv$data$breaks)) updateTextInput(session, "tsa_breaks", value = paste(format(rv$data$breaks), collapse = ", "))
     }
     if (!is.null(rv$model)) refresh_model_inputs(rv$model)
     if (!is.null(rv$disp)) updateSelectInput(session, "disp_level", choices = rv$disp$dQmax)

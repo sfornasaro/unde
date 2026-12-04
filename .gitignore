@@ -9,3 +9,9 @@ src/*.dll
 benchmark/results/*/job_*.rds
 benchmark/results/*.log
 .DS_Store
+
+# test artefacts
+testthat-problems.rds
+*.Rcheck/
+.DS_Store
+testthat-problems.rds

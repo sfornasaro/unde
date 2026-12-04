@@ -84,15 +84,21 @@ read_mdl_values <- function(mdl_df) {
 }
 
 conc_species <- function(cdf, index_col) setdiff(names(cdf), index_col)
+# species columns of a concentration table with no numeric value at all
+empty_species <- function(cdf, species) {
+  species[vapply(species, function(s) !is.null(cdf[[s]]) && !any(is.finite(suppressWarnings(as.numeric(cdf[[s]])))), TRUE)]
+}
 
 # uncertainties from the MDL/EF table of the app (species, MDL, EF_pct)
 mdl_table_uncertainty <- function(conc_df, tab, index_col, below_mdl = "equation") {
   x <- conc_df
   if (!is.null(index_col)) x[[index_col]] <- NULL
   x[] <- lapply(x, function(v) suppressWarnings(as.numeric(v)))
+  empty <- empty_species(x, names(x))
+  if (length(empty)) stop(sprintf(tr("conc_empty"), paste(empty, collapse = ", ")), call. = FALSE)
   tab <- tab[match(names(x), tab$species), ]
   bad <- names(x)[is.na(tab$MDL) | tab$MDL <= 0 | is.na(tab$EF_pct) | tab$EF_pct < 0]
-  if (length(bad)) stop(tr("mdl_missing"), ": ", paste(bad, collapse = ", "), call. = FALSE)
+  if (length(bad)) stop(tr("mdl_missing"), ": ", paste(bad, collapse = ", "), ". ", tr("mdl_missing_hint"), call. = FALSE)
   u <- unde::uncertainty_from_mdl(x, stats::setNames(tab$MDL, names(x)), stats::setNames(tab$EF_pct / 100, names(x)),
                                    below_mdl = below_mdl)
   out <- as.data.frame(u, check.names = FALSE)

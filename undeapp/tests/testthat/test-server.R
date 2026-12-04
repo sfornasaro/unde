@@ -86,6 +86,18 @@ test_that("uncertainties computed in the app from the MDL / error fraction table
     expect_equal(unname(rv$data$unc[, "Sulfate"]),
                  unname(ifelse(x <= 0.112, 5 / 6 * 0.112, sqrt((0.1 * x)^2 + (0.5 * 0.112)^2))))
     expect_no_error(output$mdl_table)
+    # the same file under a new upload keeps nothing from the previous one
+    tmp <- tempfile(fileext = ".txt"); file.copy(cf, tmp)
+    session$setInputs(conc_file = list(datapath = tmp, name = "other.txt"))
+    session$flushReact()
+    expect_true(all(is.na(rv$mdl$MDL))); expect_true(all(is.na(rv$mdl$EF_pct)))
+    # with an example or an uncertainty file the table is not shown
+    session$setInputs(src = "example")
+    expect_error(output$mdl_table)
+    session$setInputs(src = "files", unc_mode = "file")
+    expect_error(output$mdl_table)
+    session$setInputs(unc_mode = "calc")
+    expect_no_error(output$mdl_table)
   })
 })
 
@@ -303,14 +315,14 @@ test_that("time-series analysis panel", {
   expect_no_error(unde::sa_tsa(m, type = "mass", gam = gam_ok))   # engine call alone: shows the message if it fails
   shiny::testServer(undeapp::app_server, {
     rv$data <- d; rv$model <- m
-    session$setInputs(total = "", tsa_type = "mass", tsa_gam = gam_ok, tsa_bs = TRUE, tsa_plot = "decomposition")
+    session$setInputs(total = "", tsa_type = "mass", tsa_gam = gam_ok, tsa_bs = TRUE, tsa_plot_type = "decomposition")
     session$setInputs(run_tsa = 1)
     expect_null(rv$tsa)                                     # no bootstrap yet: stopped with a message
     session$setInputs(tsa_bs = FALSE, run_tsa = 2)
     expect_s3_class(rv$tsa, "sa_tsa")
     session$setInputs(tsa_factor = rv$tsa$summary$factor[1])
     expect_equal(ncol(tsa_table()), 11)
-    for (p in c("decomposition", "cycles", if (gam_ok) "trend")) { session$setInputs(tsa_plot = p); expect_no_error(output$tsa_plot) }
+    for (p in c("decomposition", "cycles", if (gam_ok) "trend")) { session$setInputs(tsa_plot_type = p); expect_no_error(output$tsa_plot) }
     expect_no_error(output$tsa_summary_plot)
     f <- output$dl_tsa; expect_true("summary" %in% readxl::excel_sheets(f))
     rv$bs <- unde::sa_bootstrap(m, n = 5, seed = 1)
@@ -358,5 +370,57 @@ test_that("steps at known dates appear in the time-series table", {
     session$setInputs(tsa_breaks = "2014-01-01", run_tsa = 2)
     expect_false(is.null(rv$tsa$summary$step1_pct))
     expect_true(any(grepl("2014-01-01", names(tsa_table()))))
+  })
+})
+
+test_that("an empty concentration column is reported as such", {
+  options(undeapp.lang = "en")
+  f <- tempfile(fileext = ".csv")
+  d <- data.frame(date = format(seq(as.Date("2020-01-01"), by = "day", length.out = 30)),
+                  A = rlnorm(30), B = NA_real_, C = rlnorm(30))
+  utils::write.csv(d, f, row.names = FALSE)
+  shiny::testServer(undeapp::app_server, {
+    session$setInputs(src = "files", unc_mode = "calc", index_col = "", replace_missing = TRUE,
+                      below_mdl = "equation", conc_file = list(datapath = f, name = "c.csv"))
+    session$flushReact()
+    expect_equal(undeapp:::empty_species(conc_df(), rv$mdl$species), "B")
+    expect_no_error(output$mdl_table)
+    msg <- tryCatch(undeapp:::mdl_table_uncertainty(d, rv$mdl, "date"), error = conditionMessage)
+    expect_match(msg, "no values.*B")
+  })
+})
+
+test_that("harmonization at known dates and the check against measured species", {
+  options(undeapp.lang = "en")
+  set.seed(3)
+  days <- seq(as.Date("2012-01-01"), as.Date("2019-12-31"), by = "3 days"); n <- length(days)
+  g <- cbind(exp(-0.07 * as.numeric(days - days[1]) / 365.25) * rlnorm(n, 0, 0.4), rlnorm(n, 0, 0.5))
+  F <- rbind(c(SO4 = 3, NO3 = 0.2, Fe = 0.002, Cu = 0.0005), c(SO4 = 0.3, NO3 = 1.5, Fe = 0.05, Cu = 0.004))
+  X <- g %*% F * matrix(rlnorm(n * 4, 0, 0.08), n)
+  mdl <- matrix(c(0.01, 0.01, 0.002, 0.0006), n, 4, byrow = TRUE, dimnames = list(NULL, colnames(F)))
+  mdl[days >= as.Date("2016-01-01"), c("Fe", "Cu")] <- mdl[days >= as.Date("2016-01-01"), c("Fe", "Cu")] * 8
+  dir <- tempfile(); dir.create(dir)
+  wr <- function(m, f) { p <- file.path(dir, f); utils::write.csv(data.frame(Date = format(days), m, check.names = FALSE), p, row.names = FALSE); p }
+  fc <- wr(X, "conc.csv"); fu <- wr(0.08 * X, "unc.csv"); fm <- wr(mdl, "mdl.csv")
+  shiny::testServer(undeapp::app_server, {
+    session$setInputs(src = "files", index_col = "Date", unc_mode = "file", replace_missing = FALSE, dn = FALSE,
+                      conc_file = list(datapath = fc, name = "conc.csv"), unc_file = list(datapath = fu, name = "unc.csv"),
+                      harm = TRUE, harm_mdl_file = list(datapath = fm, name = "mdl.csv"), harm_breaks = "2016-01-01",
+                      tsa_breaks = "")
+    session$setInputs(load = 1)
+    expect_equal(rv$data$harmonized$mdl_harmonized, c(0.01, 0.01, 0.016, 0.0048))
+    expect_s3_class(rv$data_meas, "sa_data")
+    expect_no_error(output$harm_table)
+    session$setInputs(factors = 2, n_runs = 2, method = "ls-nmf", seed = 1, cores = 1, max_iter = 2000,
+                      conv_delta = 0.1, conv_n = 100, robust_fit = FALSE, polish = TRUE, total = "")
+    session$setInputs(run_base = 1)
+    session$setInputs(tsa_type = "mass", tsa_breaks = "2016-01-01", tc_species = c("SO4", "NO3"), tc_share = 50)
+    session$setInputs(run_tc = 1)
+    expect_s3_class(rv$tc, "sa_trend_check")
+    expect_equal(nrow(rv$tc), 2)
+    expect_no_error(output$tc_table)
+    session$setInputs(harm_breaks = "")
+    session$setInputs(load = 2)                                 # no dates: error shown, data kept
+    expect_equal(rv$data$harmonized$mdl_harmonized, c(0.01, 0.01, 0.016, 0.0048))
   })
 })

@@ -7,7 +7,7 @@ rolling PMF.
 
 ## Requirements
 
-R packages: unde (>= 0.14.0), data.table, clue, mgcv, ggplot2, jsonlite.
+R packages: unde (>= 0.15.0), data.table, clue, mgcv, ggplot2, jsonlite.
 Command-line tools: `unzip` and `awk` (present on macOS and Linux). Internet access.
 About 2–3 GB of free disk space for the data.
 
@@ -69,3 +69,31 @@ and between receptor PMF and DN-PMF.
 Data sources: FED, Federal Land Manager Environmental Database, CIRA, Colorado State
 University (https://views.cira.colostate.edu/fed/); U.S. EPA Air Quality System;
 meteorology by Open-Meteo.com (ERA5, Hersbach et al. 2020), CC BY 4.0.
+
+
+## Two laboratory changes (2015-11-20 and 2018-10-01)
+
+Ions were analysed by the DRI laboratory from November 2015 to September 2018; in October
+2018 ions returned to RTI, carbon moved to Sunset analyzers and the XRF protocol changed
+(Kaur et al. 2024; Zhang et al. 2025). `default_config()$breaks` now holds both dates: the
+step test reports `step1_*` and `step2_*`, and the harmonization uses the three periods.
+
+Quick check on the runs already done (no new PMF):
+
+    Rscript check_steps_species.R results          # measured species, standard data
+    Rscript check_steps_species.R results_final    # measured species, final data
+    Rscript check_steps_factors.R results          # factors, standard runs
+    Rscript check_steps_factors.R results_final final
+
+## Kaur et al. (2024) corrections (option --kaur)
+
+Concentration corrections from collocated IMPROVE sites (Kaur et al. 2024, Aerosol Sci.
+Technol. 58:1318, Table S5), applied by concentration bin: sulfate, nitrate (up to 5 ug/m3)
+and ammonium of the DRI period (2015-11-20 to 2018-09-30), EC of the Sunset period (from
+2018-10-01). The uncertainty is scaled by the same slope. The bin factors are used, not the
+linear-spline refinement of the main paper. Robustness runs:
+
+    Rscript run_csn.R run 360810124 010730023 060658001 482011039 490353006 550270001 --cores 6 --results results_kaur --kaur
+    Rscript run_csn.R run 360810124 010730023 060658001 482011039 490353006 550270001 --cores 6 --results results_kaur_harm --kaur --harmonize
+    Rscript check_steps_factors.R results_kaur final
+    Rscript check_steps_factors.R results_kaur_harm final
