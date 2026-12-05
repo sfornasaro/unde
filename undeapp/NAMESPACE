@@ -1,4 +1,6 @@
 export(run_app)
+export(create_shortcut)
+export(remove_shortcut)
 export(app_ui)
 export(app_server)
 import(shiny)

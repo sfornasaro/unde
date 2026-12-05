@@ -38,7 +38,7 @@ cat > "$D/README.md" <<'EOF'
 # factorization of long-term monitoring data: diagnosis and correction via an open-source workbench
 
 S. Fornasaro, S. Licen, P. Barbieri (University of Trieste). Licence: CC BY 4.0.
-Software: unde 0.15.0 / undeapp 0.13.0, https://github.com/sfornasaro/unde (Apache-2.0).
+Software: unde 0.15.0 / undeapp 0.14.0, https://github.com/sfornasaro/unde (Apache-2.0).
 
 ## csn/ - six CSN sites, 2010-2019
 - species_<site>.csv: daily values of the main measured species.

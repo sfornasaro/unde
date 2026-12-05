@@ -14,13 +14,12 @@ benchmark/results/*.log
 testthat-problems.rds
 *.Rcheck/
 .DS_Store
-testthat-problems.rds
-
-# case-study outputs (deposited on Zenodo)
-casestudies/csn/paper_data/
-casestudies/csn/*.log
 
 # compiled objects (any folder)
 *.o
 *.so
 *.dll
+
+# case-study outputs (deposited on Zenodo)
+casestudies/csn/paper_data/
+casestudies/csn/*.log

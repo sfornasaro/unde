@@ -9,6 +9,8 @@ run_app(
   launch.browser = TRUE,
   port = NULL,
   project = NULL,
+  launcher = FALSE,
+  window = c("app", "tab"),
   ...
 )
 }
@@ -21,6 +23,16 @@ run_app(
 
 \item{project}{Optional path of a project file (.rds, saved from the "Export and project"
 tab) to open at start.}
+
+\item{launcher}{Desktop-shortcut mode, used by the shortcut of
+\code{\link{create_shortcut}}: R stops a few seconds after the last browser tab of the
+application is closed, and if the application is already running it is reopened in
+the browser instead of being started again.}
+
+\item{window}{How the browser opens the application: \code{"app"} (default) in its own
+window (an app window without tabs or address bar with Chrome, Edge, Chromium or Brave;
+a new window with Firefox or Safari), or \code{"tab"} in a new tab of the default
+browser.}
 
 \item{...}{Further arguments passed to \code{shiny::runApp}.}
 }

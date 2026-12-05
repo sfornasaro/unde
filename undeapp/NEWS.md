@@ -1,3 +1,17 @@
+# undeapp 0.14.0
+
+- `create_shortcut()` creates a desktop icon (unde logo) that starts the application with a
+  double click: `unde.app` on macOS, a `.desktop` entry on Linux, a shortcut on Windows;
+  `remove_shortcut()` removes it.
+- `run_app(launcher = TRUE)`, used by the icon: R stops a few seconds after the last
+  browser tab of the application is closed (a page reload does not stop it), and a
+  second start while the application is running reopens it in the browser.
+- The application opens in its own browser window (`run_app(window = "app")`, default):
+  an app window without tabs or address bar with Chrome, Edge, Chromium or Brave, a new
+  window with Firefox or Safari; `window = "tab"` keeps the previous behaviour (new tab of
+  the default browser). Also an argument of `create_shortcut()`.
+- README: installation of pre-compiled packages from R-universe.
+
 # undeapp 0.13.0
 
 - Data tab: option to harmonize MDLs and uncertainties at known dates (`unde::sa_harmonize()`):

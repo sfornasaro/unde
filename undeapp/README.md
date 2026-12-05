@@ -6,17 +6,45 @@ Offline Shiny application for receptor-model source apportionment, built on the
 
 ## Install and start
 
+Pre-compiled packages for Windows, macOS and Linux (no compiler needed) are built by
+[R-universe](https://sfornasaro.r-universe.dev):
+
 ```r
-# from the source packages (unde contains C++: on Windows this needs Rtools,
-# the standalone installer will ship pre-compiled binaries)
-install.packages(c("Rcpp", "RcppArmadillo", "ggplot2", "patchwork", "scales", "rlang",
-                   "shiny", "bslib", "DT", "plotly", "readxl", "writexl"))
-install.packages("unde_0.15.0.tar.gz", repos = NULL, type = "source")
-install.packages("undeapp_0.13.0.tar.gz", repos = NULL, type = "source")
+install.packages("undeapp",
+  repos = c("https://sfornasaro.r-universe.dev", "https://cloud.r-project.org"))
 
 undeapp::run_app()            # English
 undeapp::run_app(lang = "it") # Italian
 ```
+
+From the source packages instead (unde contains C++: on Windows this needs Rtools, on
+macOS the Xcode command-line tools):
+
+```r
+install.packages(c("Rcpp", "RcppArmadillo", "ggplot2", "patchwork", "scales", "rlang",
+                   "shiny", "bslib", "DT", "plotly", "readxl", "writexl", "callr", "httpuv", "later"))
+install.packages("unde_0.15.0.tar.gz", repos = NULL, type = "source")
+install.packages("undeapp_0.14.0.tar.gz", repos = NULL, type = "source")
+```
+
+### Desktop icon
+
+```r
+undeapp::create_shortcut()              # or create_shortcut(lang = "it")
+```
+
+creates an icon with the unde logo that starts the application with a double click: on
+macOS `unde.app` in `~/Applications` (with a link on the Desktop), on Linux an entry in
+the application menu and on the Desktop, on Windows a shortcut on the Desktop and in the
+Start menu. The application opens in the default browser; R stops a few seconds after
+its last browser tab is closed, and a second double click while it is open brings back
+the running application. `undeapp::remove_shortcut()` removes the icons. Running
+`create_shortcut()` again replaces the icon (for instance to change the language).
+
+The application opens in its own window: an app window without tabs or address bar if
+Chrome, Edge, Chromium or Brave is installed, otherwise a new Firefox or Safari window
+(`run_app(window = "tab")` or `create_shortcut(window = "tab")` open a tab of the default
+browser instead).
 
 The red **Quit** button (top right, on every tab) closes the application and its browser
 tab after a confirmation.

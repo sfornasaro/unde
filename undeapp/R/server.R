@@ -1,6 +1,7 @@
 #' Application server
 #' @param input,output,session Shiny arguments.
 app_server <- function(input, output, session) {
+  if (isTRUE(getOption("undeapp.launcher"))) launcher_session(session)
   rv <- reactiveValues(data = NULL, batch = NULL, model = NULL, bs = NULL, disp = NULL,
                        bsdisp = NULL, fpeak = NULL, constrained = NULL, constraints = NULL,
                        explore = NULL, mdl = NULL, met = NULL, saved = list(), evls = NULL, rolling = NULL,
