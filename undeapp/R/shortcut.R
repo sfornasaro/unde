@@ -159,7 +159,7 @@ remove_shortcut <- function() {
   c("#!/bin/sh",
     "# Starts the unde application (written by undeapp::create_shortcut)",
     'if [ -z "$LANG" ]; then export LANG=en_US.UTF-8; fi',
-    paste("exec", shQuote(rscript), "-e", shQuote(expr)))
+    paste("exec", .shq(rscript), "-e", .shq(expr)))
 }
 
 .sc_desktop_text <- function(name, launcher, icon) {
@@ -188,12 +188,12 @@ remove_shortcut <- function() {
     Sys.chmod(f, "755")
     # GNOME asks to "allow launching" a desktop file unless it is marked as trusted
     if (w == "desktop" && nzchar(Sys.which("gio")))
-      try(suppressWarnings(system2("gio", c("set", shQuote(f), "metadata::trusted", "true"),
+      try(suppressWarnings(system2("gio", c("set", .shq(f), "metadata::trusted", "true"),
                                    stdout = FALSE, stderr = FALSE)), silent = TRUE)
     out <- c(out, f)
   }
   if ("menu" %in% where && nzchar(Sys.which("update-desktop-database")))
-    try(system2("update-desktop-database", shQuote(dirs$menu), stdout = FALSE, stderr = FALSE),
+    try(system2("update-desktop-database", .shq(dirs$menu), stdout = FALSE, stderr = FALSE),
         silent = TRUE)
   out
 }
@@ -212,7 +212,7 @@ remove_shortcut <- function() {
   unlink(app, recursive = TRUE)
   scpt <- tempfile(fileext = ".applescript")
   writeLines(.sc_applescript_text(), scpt)
-  st <- system2(osac, c("-o", shQuote(app), shQuote(scpt)), stdout = FALSE, stderr = FALSE)
+  st <- system2(osac, c("-o", .shq(app), .shq(scpt)), stdout = FALSE, stderr = FALSE)
   if (st != 0 || !dir.exists(app)) stop("osacompile failed to create ", app)
   res <- file.path(app, "Contents", "Resources")
   launcher <- file.path(res, "launcher.sh")
@@ -221,7 +221,7 @@ remove_shortcut <- function() {
   file.copy(icons[["icns"]], file.path(res, "applet.icns"), overwrite = TRUE)
   # re-sign ad hoc after adding the launcher and the icon (the bundle was signed by osacompile)
   if (nzchar(Sys.which("codesign")))
-    try(system2("codesign", c("--force", "--deep", "--sign", "-", shQuote(app)),
+    try(system2("codesign", c("--force", "--deep", "--sign", "-", .shq(app)),
                 stdout = FALSE, stderr = FALSE), silent = TRUE)
   Sys.setFileTime(app, Sys.time())                     # Finder refreshes the icon
   out <- app
@@ -289,3 +289,7 @@ remove_shortcut <- function() {
   }
   out
 }
+
+# POSIX shell quoting, also when the text is generated on Windows (shQuote() would use cmd
+# quoting there): every quoted string goes to sh, osascript or a macOS/Linux command
+.shq <- function(x) shQuote(x, type = "sh")

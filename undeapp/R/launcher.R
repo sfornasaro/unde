@@ -62,8 +62,8 @@ app_browser_candidates <- function(os = .sc_os()) {
     c(lapply(apps, chromium),
       list(firefox("/Applications/Firefox.app/Contents/MacOS/firefox"),
            list(path = "/usr/bin/osascript", args = function(url)
-             c("-e", shQuote(sprintf('tell application "Safari" to make new document with properties {URL:"%s"}', url)),
-               "-e", shQuote('tell application "Safari" to activate')),
+             c("-e", .shq(sprintf('tell application "Safari" to make new document with properties {URL:"%s"}', url)),
+               "-e", .shq('tell application "Safari" to activate')),
              requires = "/Applications/Safari.app")))
   } else if (os == "windows") {
     pf <- unique(Sys.getenv(c("ProgramFiles", "ProgramFiles(x86)", "LOCALAPPDATA"), unset = NA))
