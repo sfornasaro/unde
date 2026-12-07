@@ -1,72 +1,83 @@
-# undeapp <img src="man/figures/logo.png" align="right" height="139" alt="unde logo" />
+<img src="logo/unde-logo.svg" alt="unde: open-source receptor modelling" width="420">
 
-Offline Shiny application for receptor-model source apportionment, built on the
-[unde](../unde) engine, with the workflow of EPA PMF 5.0. Interface in English
-(default) or Italian. License: Apache 2.0, like the engine `unde`.
+# unde
 
-## Install and start
+Source apportionment by positive matrix factorization (PMF) in R, with an offline
+application. The workflow follows EPA PMF 5.0 (base runs, diagnostics, bootstrap, DISP,
+BS-DISP, Fpeak and constrained runs) and adds methods published after it: the choice of the
+number of factors with cross-validation and a composite index, dispersion-normalized PMF,
+PMF-EVLS uncertainty of the contributions, rolling PMF and time-series analysis of the
+contributions.
 
-Pre-compiled packages for Windows, macOS and Linux (no compiler needed) are built by
-[R-universe](https://sfornasaro.r-universe.dev):
+> **How to cite.** If you use this software in a publication, please cite it as
+> *Fornasaro, S.; Licen, S.; Barbieri, P. (2026). unde: an open-source workbench for source
+> apportionment and time-series analysis (version 0.15.0). Zenodo. https://doi.org/ZENODO_DOI*
+> (GitHub: "Cite this repository"; in R: `citation("unde")`). The article that describes
+> the software is under review; this note will point to it on publication. Please also cite
+> the original articles of the methods you use.
 
-```r
-install.packages("undeapp",
-  repos = c("https://sfornasaro.r-universe.dev", "https://cloud.r-project.org"))
+## Contents
 
-undeapp::run_app()            # English
-undeapp::run_app(lang = "it") # Italian
-```
-
-From the source packages instead (unde contains C++: on Windows this needs Rtools, on
-macOS the Xcode command-line tools):
-
-```r
-install.packages(c("Rcpp", "RcppArmadillo", "ggplot2", "patchwork", "scales", "rlang",
-                   "shiny", "bslib", "DT", "plotly", "readxl", "writexl", "callr", "httpuv", "later"))
-install.packages("unde_0.15.0.tar.gz", repos = NULL, type = "source")
-install.packages("undeapp_0.14.0.tar.gz", repos = NULL, type = "source")
-```
-
-### Desktop icon
-
-```r
-undeapp::create_shortcut()              # or create_shortcut(lang = "it")
-```
-
-creates an icon with the unde logo that starts the application with a double click: on
-macOS `unde.app` in `~/Applications` (with a link on the Desktop), on Linux an entry in
-the application menu and on the Desktop, on Windows a shortcut on the Desktop and in the
-Start menu. The application opens in the default browser; R stops a few seconds after
-its last browser tab is closed, and a second double click while it is open brings back
-the running application. `undeapp::remove_shortcut()` removes the icons. Running
-`create_shortcut()` again replaces the icon (for instance to change the language).
-
-The application opens in its own window: an app window without tabs or address bar if
-Chrome, Edge, Chromium or Brave is installed, otherwise a new Firefox or Safari window
-(`run_app(window = "tab")` or `create_shortcut(window = "tab")` open a tab of the default
-browser instead).
-
-The red **Quit** button (top right, on every tab) closes the application and its browser
-tab after a confirmation.
-
-No internet connection is needed once the packages are installed.
-
-## Workflow (tabs)
-
-| Tab | Content |
+| Folder | What it is |
 |---|---|
-| Data | Concentrations and uncertainties (csv, txt, xlsx) or uncertainties from MDL and error fraction; example datasets (Baltimore, St. Louis, Baton Rouge); replacement of missing values; species categories (strong/weak/bad); total variable; extra modelling uncertainty; S/N and time series; uncertainties computed in the app from an editable MDL / error fraction table (filled by hand or from a PMF5 equation file), with the below-MDL rule of PMF 5.0 (default) or of its user guide; download of concentrations and uncertainties; dispersion normalization (DN-PMF) from a meteorological file or ERA5 data downloaded from Open-Meteo |
-| Base runs | Factors, number of runs, algorithm (LS-NMF, WS-NMF, ALS-NNLS), convergence, robust fit, polishing to the minimum, parallel runs; run table and Q(robust) plot; choice of the base model |
-| Number of factors | Exploration of a range of numbers of factors in a separate R process (the other tabs stay usable; progress and stop button): fit indicators (Q/Qexp, IM, IS, residuals, KS, r²), stability of the runs, bootstrap mapping, DISP swaps, factor genealogy and, optionally, twice cross-validation; flags; composite index with user weights and traffic lights; any solution can be used as base model |
-| Rolling PMF | PMF on a moving window (default length and step from the sampling interval) with profiles anchored to a reference model (a-value) or free; runs in the background; time-dependent profiles, contributions with variability, rejected windows; result saved for comparison |
-| Results | Profiles (concentration and % of species, with BS/DISP/BS-DISP error bars), contributions over time (to the total variable if set), apportionment of the total, fingerprints, G-space, scaled residuals, observed vs predicted, diagnostics (r², Q/Qexp, KS test), factor names; comparison of saved models (e.g. conventional PMF and DN-PMF): matched factors, species apportionment, time series, diel and seasonal cycles; time-series analysis of the contributions (trend with corrected tests, seasonal and weekly cycles, optional GAM and bootstrap uncertainty) |
-| Error estimation | Bootstrap (optimal block length, mapping table), DISP (swaps, intervals for all elements), BS-DISP; uncertainty of every contribution by PMF-EVLS (Chen et al. 2025; effective variance least squares with the DISP, BS-DISP or bootstrap profile uncertainties) |
-| Rotations and constraints | Fpeak runs (dQ curve, comparison, use as model); constrained runs (hard and dQ-limited soft constraints, expressions in EPA PMF or ESAT syntax); a constrained run used as current model keeps its constraints in BS, DISP and BS-DISP |
-| Export and project | All tables to Excel; save/open the whole project (.rds) |
+| `unde/` | R package: the engine (R/C++), a port of the EPA ESAT toolkit with extensions |
+| `undeapp/` | R package: the offline application |
+| `benchmark/` | synthetic benchmark used in the article |
+| `casestudies/` | scripts of the case studies in the article (EPA CSN data, downloaded by the scripts) |
+| `logo/` | logo, icon and hex sticker (SVG/PNG) |
 
-## Tests
+Everything is distributed under the Apache License 2.0 (`LICENSE`); see `NOTICE` for the
+code derived from ESAT (Apache-2.0) and the PMF-EVLS reference code (CC BY 4.0).
 
-`tests/testthat/test-server.R` runs the whole workflow through the server logic
-(St. Louis dataset). The interface was also exercised end to end in headless Chrome
-(data, base runs, results, bootstrap, Fpeak, constrained run, Excel export) in English
-and Italian.
+## Installation and first start
+
+Three steps, done once. No programming and no compiler are needed: R-universe provides
+pre-compiled packages for Windows, macOS and Linux.
+
+1. **Install R** (version 4.1 or later) from <https://cloud.r-project.org>. RStudio is not
+   needed.
+2. **Open R** (on Windows "R" in the Start menu, on macOS the R application, on Linux `R` in
+   a terminal) and paste these lines:
+
+   ```r
+   install.packages("undeapp",
+     repos = c("https://sfornasaro.r-universe.dev", "https://cloud.r-project.org"))
+   undeapp::create_shortcut()        # create_shortcut(lang = "it") for the Italian interface
+   ```
+
+3. **Double-click the unde icon** on the Desktop. The icon is also in `~/Applications` on
+   macOS, in the application menu on Linux and in the Start menu on Windows.
+
+The application opens in its own window (an app window if Chrome, Edge, Chromium or Brave
+is installed, otherwise a new Firefox or Safari window). R stops by itself a few seconds
+after the window is closed, and a second double click while the application is open brings
+it back instead of starting another copy. It runs on the local computer and needs no
+internet connection, except to download meteorological data for dispersion normalization
+(Open-Meteo).
+
+- **Update:** run the `install.packages(...)` line again; the icon stays.
+- **Change the language** or the options of the icon: run `create_shortcut()` again, for
+  example `undeapp::create_shortcut(lang = "it")`; it replaces the previous icon.
+- **Remove the icon:** `undeapp::remove_shortcut()`.
+- **Start from the R console** instead of the icon: `undeapp::run_app()` (English) or
+  `undeapp::run_app(lang = "it")`.
+- On Linux desktops that ask for it (GNOME), right-click the Desktop icon once and choose
+  "Allow launching".
+
+### From the source code
+
+For development versions. On Windows this needs Rtools, on macOS the Xcode command line
+tools (`xcode-select --install`), because the engine contains C++ code.
+
+```r
+install.packages("remotes")
+remotes::install_github("sfornasaro/unde", subdir = "unde")
+remotes::install_github("sfornasaro/unde", subdir = "undeapp")
+```
+
+## Acknowledgements
+
+The engine started as a port of the U.S. EPA Environmental Source Apportionment Toolkit
+(ESAT, https://github.com/quanted/esat, by Deron Smith and Michael Cyterski); see
+`NOTICE`. The PMF-EVLS implementation follows the code of Dai and Hopke (2025),
+https://doi.org/10.5281/zenodo.17767035.
