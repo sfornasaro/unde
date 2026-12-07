@@ -1,8 +1,8 @@
 # ==============================================================================
-# Pipeline con le funzioni di unde per una replica di uno scenario
+# Pipeline with the unde functions for one replicate of one scenario
 # ==============================================================================
 
-# Verità per un modello statico: profilo medio di ogni sorgente pesato per il suo contributo
+# Truth for a static model: mean profile of each source weighted by its contribution
 true_mean_profiles <- function(b, rows = seq_along(b$time)) {
   k <- length(b$sources)
   P <- t(sapply(seq_len(k), function(s) {
@@ -10,7 +10,7 @@ true_mean_profiles <- function(b, rows = seq_along(b$time)) {
     colSums(matrix(b$F_dyn_true[rows, s, ], length(rows)) * w) / sum(w)
   }))
   dimnames(P) <- list(b$sources, b$species)
-  P                                                    # frazioni della massa (PM) della sorgente
+  P                                                    # mass (PM) fractions of the source
 }
 
 fit_base <- function(d, factors, cfg, seed) {
@@ -22,7 +22,7 @@ fit_base <- function(d, factors, cfg, seed) {
 
 tag <- function(df, ...) { a <- list(...); for (n in names(a)) df[[n]] <- a[[n]]; df }
 
-# esegue una fase; un errore viene registrato (e la replica prosegue con le fasi successive)
+# runs one stage; an error is recorded (and the replicate goes on with the next stages)
 stage <- function(name, expr, env = parent.frame()) {
   tryCatch(expr, error = function(e) {
     env$res$error <- rbind(env$res$error, data.frame(scenario = env$id$scenario, seed = env$id$seed,
@@ -31,7 +31,7 @@ stage <- function(name, expr, env = parent.frame()) {
   })
 }
 
-# Una replica: restituisce una lista di data.frame (righe da accumulare)
+# One replicate: returns a list of data frames (rows to accumulate)
 run_replicate <- function(scenario, seed, cfg) {
   t0 <- Sys.time()
   b <- do.call(generate_pmf_benchmark, c(scenario$gen, list(seed = seed)))
@@ -41,7 +41,7 @@ run_replicate <- function(scenario, seed, cfg) {
   id <- list(scenario = scenario$name, seed = seed)
   res <- list()
 
-  # 1. scelta del numero di fattori: esplorazione + indice composito
+  # 1. choice of the number of factors: exploration + composite index
   if (isTRUE(cfg$explore)) {
     x <- unde::sa_explore_factors(d, factors = cfg$factors, runs = cfg$runs_explore, bs_n = cfg$bs_n,
                                    disp = cfg$disp_explore, cv = cfg$cv, seed = seed, max_iter = cfg$max_iter)
@@ -53,7 +53,7 @@ run_replicate <- function(scenario, seed, cfg) {
                                     cv_one_se = if (!is.null(x$cv)) x$cv$suggested["cv", "one_se"] else NA),
                          scenario = id$scenario, seed = seed)
     res$index <- tag(fi$index, scenario = id$scenario, seed = seed)
-    # tabella degli indicatori: l'indice si può ricalcolare con altri pesi o soglie
+    # table of the criteria: the index can be recomputed with other weights or thresholds
     res$explore_table <- x$table
     res$scores <- tag(fi$scores, scenario = id$scenario, seed = seed)
     sol <- x$solutions[[as.character(k)]]
@@ -62,13 +62,13 @@ run_replicate <- function(scenario, seed, cfg) {
     model <- fit_base(d, k, cfg, seed); disp <- NULL
   }
 
-  # 2. modello base a k fattori: profili e contributi in massa
+  # 2. base model with k factors: profiles and mass contributions
   a <- aligned_solution(model, P_true)
   res$profiles <- tag(a$profiles, method = "PMF", scenario = id$scenario, seed = seed)
   res$contrib <- tag(contribution_metrics(a$G, b$G_true), method = "PMF", truth = "ambient",
                      scenario = id$scenario, seed = seed)
 
-  # 3. PMF-EVLS: incertezza dei contributi (sigma dei profili da DISP)
+  # 3. PMF-EVLS: uncertainty of the contributions (profile sigma from DISP)
   if (isTRUE(cfg$evls)) stage("EVLS", {
     if (is.null(disp)) disp <- unde::sa_disp(model, dQmax = 4)
     ev <- unde::sa_evls(model, profile_sigma = "disp", disp = disp, total = "PM")
@@ -80,9 +80,9 @@ run_replicate <- function(scenario, seed, cfg) {
                                           scenario = id$scenario, seed = seed))
   })
 
-  # 4. DN-PMF con VC vero e VC osservato (errore moltiplicativo)
+  # 4. DN-PMF with true VC and observed VC (multiplicative error)
   if (isTRUE(cfg$dn)) {
-    # PMF convenzionale contro le "emissioni" (G alla diluizione media): non può recuperarle
+    # conventional PMF against the "emissions" (G at mean dilution): it cannot recover them
     res$contrib <- rbind(res$contrib, tag(contribution_metrics(a$G, b$G_static_true), method = "PMF",
                                           truth = "emission", scenario = id$scenario, seed = seed))
     for (v in c("vc_true", "vc_obs")) stage(paste("DN", v), {
@@ -100,7 +100,7 @@ run_replicate <- function(scenario, seed, cfg) {
     })
   }
 
-  # 5. rolling PMF (ancorato e libero) contro i profili veri di ogni finestra
+  # 5. rolling PMF (anchored and free) against the true profiles of each window
   if (isTRUE(cfg$rolling)) {
     ref <- model
     for (mode in c("anchored", "free")) stage(paste("rolling", mode), {
@@ -108,7 +108,7 @@ run_replicate <- function(scenario, seed, cfg) {
                               anchor = if (mode == "anchored") seq_len(k) else NULL,
                               a_value = cfg$a_value, runs = cfg$rolling_runs, seed = seed)
       res$rolling <- rbind(res$rolling, rolling_metrics(ro, b, a, mode, id))
-      # contributi in massa: W medi delle finestre * PM del profilo di riferimento
+      # mass contributions: mean W of the windows * PM of the reference profile
       W <- ro$contributions[, a$match$est_for_true, drop = FALSE]
       G <- sweep(W, 2, ref$H[a$match$est_for_true, "PM"], "*"); colnames(G) <- b$sources
       res$contrib <- rbind(res$contrib, tag(contribution_metrics(G, b$G_true),
@@ -121,7 +121,7 @@ run_replicate <- function(scenario, seed, cfg) {
   res
 }
 
-# Profili di ogni finestra contro la verità della finestra; confronto con il profilo statico
+# Profiles of each window against the truth of the window; comparison with the static profile
 rolling_metrics <- function(ro, b, a, mode, id) {
   ord <- a$match$est_for_true
   t <- b$time
@@ -134,8 +134,8 @@ rolling_metrics <- function(ro, b, a, mode, id) {
                                    dimnames = list(NULL, dimnames(ro$profiles)[[3]])))
     rw <- profile_metrics(Pw, Pt, ord)
     rs <- profile_metrics(a$P, Pt, ord)
-    # rapporti diagnostici delle specie che derivano (SID e PD pesano tutte le specie e
-    # sono dominati dal rumore delle specie in traccia)
+    # diagnostic ratios of the drifting species (SID and PD weigh all species and
+    # are dominated by the noise of trace species)
     kr <- function(P, s) {
       if (is.na(s)) return(NA_real_)
       switch(rownames(Pt)[match(s, seq_len(nrow(Pt)))] %||% "",

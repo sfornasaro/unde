@@ -1,5 +1,5 @@
 # ==============================================================================
-# Benchmark Sintetico & Metriche per PMF / PMF-EVLS / Rolling PMF / DN-PMF
+# Synthetic benchmark & metrics for PMF / PMF-EVLS / Rolling PMF / DN-PMF
 # ==============================================================================
 
 suppressPackageStartupMessages({
@@ -9,7 +9,7 @@ suppressPackageStartupMessages({
 set.seed(20261121)
 
 # ------------------------------------------------------------------------------
-# 1. Generazione del dataset sintetico ground-truth
+# 1. Generation of the synthetic ground-truth dataset
 # ------------------------------------------------------------------------------
 generate_pmf_benchmark <- function(
     n_obs = 1000,
@@ -18,7 +18,7 @@ generate_pmf_benchmark <- function(
   set.seed(seed)
   t <- seq_len(n_obs)
   day_of_year <- ((t - 1) %% 365) + 1
-  season_wave <- cos(2 * pi * day_of_year / 365) # +1 in inverno, -1 in estate
+  season_wave <- cos(2 * pi * day_of_year / 365) # +1 in winter, -1 in summer
   is_weekend <- ((t - 1) %% 7) %in% c(5, 6)
   
   species <- c(
@@ -32,7 +32,7 @@ generate_pmf_benchmark <- function(
   m <- length(species)
   k_true <- length(sources)
   
-  # Profili sorgente base F_true (matrice k_true x m, righe normalizzate a somma 1)
+  # Base source profiles F_true (matrix k_true x m, rows normalized to sum 1)
   F_base <- matrix(0.01, nrow = k_true, ncol = m, dimnames = list(sources, species))
   
   # 1. Traffic
@@ -48,11 +48,11 @@ generate_pmf_benchmark <- function(
   
   F_base <- sweep(F_base, 1, rowSums(F_base), "/")
   
-  # --- Scenario A: Emissioni reali E_true (n_obs x k_true) ---
-  # Traffico piu' alto nei giorni feriali; combustione biomassa piu' intensa in inverno
+  # --- Scenario A: true emissions E_true (n_obs x k_true) ---
+  # Traffic higher on weekdays; biomass burning stronger in winter
   e_traffic <- 6.0 * ifelse(is_weekend, 0.65, 1.05) * (1 + 0.12 * sin(2 * pi * t / 30)) + abs(rnorm(n_obs, 0, 0.8))
   e_biomass <- 1.5 + 7.5 * pmax(season_wave, 0)^1.5 + abs(rnorm(n_obs, 0, 0.7))
-  # Episodio acuto di combustione (es. incendio/riscaldamento intenso) tra t = 420 e 435
+  # Acute burning episode (e.g. fire or intense heating) between t = 420 and 435
   e_biomass[420:435] <- e_biomass[420:435] + 12.0
   
   e_sulfate <- 4.5 + 1.8 * (-season_wave) + abs(rnorm(n_obs, 0, 0.6))
@@ -62,26 +62,26 @@ generate_pmf_benchmark <- function(
   E_true <- cbind(e_traffic, e_biomass, e_sulfate, e_dust, e_marine)
   colnames(E_true) <- sources
   
-  # --- Variabile dispersiva: Ventilation Coefficient VC_t = PBLH_t * u_t ---
-  # Piu' basso in inverno (stagnazione atmosferica), piu' alto in estate
+  # --- Dispersion variable: ventilation coefficient VC_t = PBLH_t * u_t ---
+  # Lower in winter (atmospheric stagnation), higher in summer
   pblh <- pmax(200, 950 - 450 * season_wave + rnorm(n_obs, 0, 140))
   wind <- pmax(0.8, 3.2 - 0.9 * season_wave + rnorm(n_obs, 0, 0.7))
-  vc_true <- (pblh * wind) / 1000 # scala normalizzata comoda numericamente
+  vc_true <- (pblh * wind) / 1000 # normalized scale, convenient numerically
   
-  # --- Scenario B: Contributi al recettore G_true ---
-  # Con effetto dispersivo (come avviene nelle osservazioni al recettore)
+  # --- Scenario B: contributions at the receptor G_true ---
+  # With the dispersion effect (as in observations at the receptor)
   G_dispersed_true <- sweep(E_true, 1, vc_true, "/")
-  # Versione stazionaria di riferimento (senza effetto VC per confronto statico)
+  # Stationary reference version (no VC effect, for a static comparison)
   G_static_true <- E_true / mean(vc_true)
   
-  # --- Scenario C: Profili dinamici F_dyn_true (n_obs x k_true x m) per Rolling PMF ---
-  # Facciamo variare gradualmente il rapporto OC / Levoglucosan nella combustione di biomassa
+  # --- Scenario C: dynamic profiles F_dyn_true (n_obs x k_true x m) for rolling PMF ---
+  # The OC / levoglucosan ratio of biomass burning changes gradually
   F_dyn_true <- array(
     rep(F_base, each = n_obs),
     dim = c(n_obs, k_true, m),
     dimnames = list(NULL, sources, species)
   )
-  shift_factor <- 0.25 * season_wave # variazione stagionale controllata
+  shift_factor <- 0.25 * season_wave # controlled seasonal change
   for (i in seq_len(n_obs)) {
     f_bb <- F_dyn_true[i, "BiomassBurning", ]
     f_bb["Levoglucosan"] <- max(0.05, f_bb["Levoglucosan"] * (1 + shift_factor[i]))
@@ -89,7 +89,7 @@ generate_pmf_benchmark <- function(
     F_dyn_true[i, "BiomassBurning", ] <- f_bb / sum(f_bb)
   }
   
-  # --- Costruzione matrice osservata X_obs e incertezze sigma_ij ---
+  # --- Observed matrix X_obs and uncertainties sigma_ij ---
   X_clean <- matrix(0, nrow = n_obs, ncol = m, dimnames = list(NULL, species))
   for (i in seq_len(n_obs)) {
     X_clean[i, ] <- as.numeric(G_dispersed_true[i, ] %*% F_dyn_true[i, , ])
@@ -99,14 +99,14 @@ generate_pmf_benchmark <- function(
   rel_unc <- 0.08
   sigma <- sqrt((rel_unc * X_clean)^2 + (0.5 * matrix(mdl, nrow = n_obs, ncol = m, byrow = TRUE))^2)
   
-  # Rumore eteroschedastico + ~3% di outlier moderati
+  # Heteroscedastic noise + ~3% moderate outliers
   noise <- matrix(rnorm(n_obs * m, mean = 0, sd = sigma), nrow = n_obs, ncol = m)
   X_obs <- X_clean + noise
   
   outlier_idx <- sample(seq_len(n_obs * m), size = round(0.03 * n_obs * m))
   X_obs[outlier_idx] <- X_obs[outlier_idx] + abs(rnorm(length(outlier_idx), mean = 4, sd = 2)) * sigma[outlier_idx]
   
-  # Censura valori sotto MDL (metà MDL, convenzione EPA)
+  # Values below the MDL censored (half MDL, EPA convention)
   for (j in seq_len(m)) {
     below <- X_obs[, j] < mdl[j]
     X_obs[below, j] <- 0.5 * mdl[j]
@@ -129,7 +129,7 @@ generate_pmf_benchmark <- function(
 }
 
 # ------------------------------------------------------------------------------
-# 2. Funzioni di metrica per il confronto nel paper
+# 2. Metric functions for the comparison in the article
 # ------------------------------------------------------------------------------
 cosine_sim <- function(u, v) {
   denom <- sqrt(sum(u^2)) * sqrt(sum(v^2))
@@ -137,7 +137,7 @@ cosine_sim <- function(u, v) {
   sum(u * v) / denom
 }
 
-# Allinea i fattori stimati a quelli veri tramite massima cosine similarity sui profili
+# Aligns the estimated factors to the true ones by maximum cosine similarity of the profiles
 match_factors <- function(F_est, F_true) {
   k_est <- nrow(F_est)
   k_true <- nrow(F_true)
@@ -147,7 +147,7 @@ match_factors <- function(F_est, F_true) {
       sim_mat[a, b] <- cosine_sim(F_est[a, ], F_true[b, ])
     }
   }
-  # Assegnazione greedy/ottima per righe (adatta a k piccolo, es. 3-10)
+  # Greedy assignment by rows (suited to small k, e.g. 3-10)
   assigned_cols <- integer(k_est)
   used_cols <- integer(0)
   for (a in seq_len(k_est)) {
@@ -193,7 +193,7 @@ evaluate_evls_intervals <- function(G_true, G_lower, G_upper, nominal_cov = 0.95
 }
 
 evaluate_rolling_profiles <- function(F_dyn_est, F_dyn_true) {
-  # F_dyn_est e F_dyn_true: array (n_obs x k x m)
+  # F_dyn_est and F_dyn_true: arrays (n_obs x k x m)
   n_obs <- dim(F_dyn_true)[1]
   k <- dim(F_dyn_true)[2]
   cos_mat <- matrix(NA_real_, nrow = n_obs, ncol = k)
@@ -209,20 +209,20 @@ evaluate_rolling_profiles <- function(F_dyn_est, F_dyn_true) {
 }
 
 # ------------------------------------------------------------------------------
-# 3. Esecuzione benchmark (con hook per la tua app R)
+# 3. Running the benchmark (with a hook for your R application)
 # ------------------------------------------------------------------------------
 bench <- generate_pmf_benchmark(n_obs = 1000)
 
-# TODO 1: Sostituisci questo blocco con la chiamata alla tua funzione PMF / DN-PMF / Rolling / EVLS
-# Esempio di firma attesa dai tuoi moduli:
+# TODO 1: replace this block with the call to your PMF / DN-PMF / rolling / EVLS function
+# Example of the signature expected from your modules:
 #   res_std     <- run_your_pmf(bench$X_obs, bench$sigma, n_factors = 5, mode = "standard")
 #   res_dn_evls <- run_your_pmf(bench$X_obs, bench$sigma, n_factors = 5, mode = "dn_pmf_evls", vc = bench$vc_true)
 #   res_rolling <- run_your_pmf(bench$X_obs, bench$sigma, n_factors = 5, mode = "rolling", win_size = 90, step = 15)
 
-cat("Dataset sintetico generato:", nrow(bench$X_obs), "osservazioni x", ncol(bench$X_obs), "specie.\n")
-cat("Media VC_true:", round(mean(bench$vc_true), 3), "| Range VC_true:", round(range(bench$vc_true), 3), "\n")
+cat("Synthetic dataset generated:", nrow(bench$X_obs), "observations x", ncol(bench$X_obs), "species.\n")
+cat("Mean VC_true:", round(mean(bench$vc_true), 3), "| Range VC_true:", round(range(bench$vc_true), 3), "\n")
 
-# Esempio rapido di verifica delle metriche su G_dispersed_true vs E_true / vc_true:
+# Quick check of the metrics on G_dispersed_true vs E_true / vc_true:
 metrics_vc_check <- evaluate_contributions(
   G_est = sweep(bench$E_true, 1, bench$vc_true, "/"),
   G_true = bench$G_dispersed_true

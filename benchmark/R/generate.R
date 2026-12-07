@@ -1,27 +1,27 @@
 # ==============================================================================
-# Generazione del dataset sintetico ground-truth
-# (dallo script originale benchmark_per_app.R, esteso per il benchmark del paper)
+# Generation of the synthetic ground-truth dataset
+# (from the original script benchmark_per_app.R, extended for the benchmark of the article)
 # ==============================================================================
 #
-# Differenze rispetto allo script originale:
-#  - date reali (giornaliere o orarie): stagionalità e giorni della settimana dal calendario;
-#  - interruttori per gli scenari fattoriali: diluizione (G = E / VC) e deriva dei profili;
-#  - deriva dei profili: stagionale per la combustione di biomassa (come nell'originale) e
-#    di tendenza pluriennale per il traffico (EC in calo, Cu/Zn da usura in aumento);
-#  - variabile di massa totale (PM) con una frazione non spiegata dalle specie misurate,
-#    così i contributi si confrontano in massa;
-#  - incertezze "osservate" calcolate dai dati osservati con MDL ed error fraction
-#    (unde::uncertainty_from_mdl), come farebbe l'utente, e non dalla verità X_clean;
-#    i valori censurati ricevono l'incertezza sotto MDL;
-#  - VC osservato con errore moltiplicativo (default ±30%) per il DN-PMF;
-#  - scenario orario con cicli giornalieri di emissioni e di strato limite;
-#  - variabilità propria di ogni sorgente (lognormale, autocorrelata): senza di essa le
-#    attività seguono quasi solo il ciclo stagionale, sono collineari tra loro (|r| ~ 0.9)
-#    e nessun metodo può separarle; la variabilità reale da un giorno all'altro ha CV ~ 0.3-0.6.
+# Differences from the original script:
+#  - real dates (daily or hourly): seasonality and days of the week from the calendar;
+#  - switches for the factorial scenarios: dilution (G = E / VC) and profile drift;
+#  - profile drift: seasonal for biomass burning (as in the original) and a multi-year
+#    trend for traffic (EC decreasing, Cu/Zn from wear increasing);
+#  - total mass variable (PM) with a fraction not explained by the measured species,
+#    so that contributions are compared in mass;
+#  - "observed" uncertainties computed from the observed data with MDL and error fraction
+#    (unde::uncertainty_from_mdl), as a user would, and not from the truth X_clean;
+#    censored values get the below-MDL uncertainty;
+#  - observed VC with a multiplicative error (default +/-30%) for DN-PMF;
+#  - hourly scenario with daily cycles of emissions and boundary layer;
+#  - own variability of each source (lognormal, autocorrelated): without it the activities
+#    follow almost only the seasonal cycle, are collinear (|r| ~ 0.9) and no method can
+#    separate them; real day-to-day variability has CV ~ 0.3-0.6.
 
 season_wave_of <- function(time) {
   doy <- as.numeric(format(time, "%j"))
-  cos(2 * pi * (doy - 15) / 365.25)          # +1 a metà gennaio, -1 a metà luglio
+  cos(2 * pi * (doy - 15) / 365.25)          # +1 in mid-January, -1 in mid-July
 }
 
 benchmark_species <- c("EC", "OC", "Fe", "Cu", "Zn", "K_plus", "Cl_minus", "SO4_2minus", "NH4_plus",
@@ -38,21 +38,21 @@ benchmark_profiles <- function(species = benchmark_species, sources = benchmark_
   sweep(F, 1, rowSums(F), "/")
 }
 
-#' @param start,end Date di inizio e fine.
-#' @param resolution "daily" o "hourly".
-#' @param dilution TRUE: contributi al recettore G = E / VC (diluizione variabile);
-#'   FALSE: G = E / mean(VC) (nessun effetto della dispersione).
-#' @param drift TRUE: profili variabili nel tempo (biomassa stagionale, traffico in tendenza).
-#' @param drift_bb Ampiezza della variazione stagionale Levoglucosan/OC della biomassa.
-#' @param drift_traffic Variazione relativa di EC (in calo) e Cu/Zn (in aumento) nel traffico
-#'   dall'inizio alla fine della serie.
-#' @param pm_unexplained Frazione della massa di ogni sorgente non coperta dalle specie misurate.
-#' @param ef Error fraction usata per calcolare le incertezze "osservate".
-#' @param rel_unc Errore relativo vero della misura (rumore).
-#' @param vc_noise Deviazione standard (log) dell'errore sul VC osservato.
-#' @param outlier_frac Frazione di valori con outlier positivi.
-#' @param e_var Deviazione standard (log) della variabilità propria di ogni sorgente.
-#' @param e_phi Autocorrelazione giornaliera di questa variabilità (AR(1)).
+#' @param start,end Start and end dates.
+#' @param resolution "daily" or "hourly".
+#' @param dilution TRUE: contributions at the receptor G = E / VC (variable dilution);
+#'   FALSE: G = E / mean(VC) (no effect of dispersion).
+#' @param drift TRUE: profiles that change over time (seasonal biomass burning, trending traffic).
+#' @param drift_bb Amplitude of the seasonal change of levoglucosan/OC in biomass burning.
+#' @param drift_traffic Relative change of EC (decreasing) and Cu/Zn (increasing) in traffic
+#'   from the start to the end of the series.
+#' @param pm_unexplained Fraction of the mass of each source not covered by the measured species.
+#' @param ef Error fraction used to compute the "observed" uncertainties.
+#' @param rel_unc True relative measurement error (noise).
+#' @param vc_noise Standard deviation (log) of the error of the observed VC.
+#' @param outlier_frac Fraction of values with positive outliers.
+#' @param e_var Standard deviation (log) of the own variability of each source.
+#' @param e_phi Daily autocorrelation of this variability (AR(1)).
 generate_pmf_benchmark <- function(start = as.Date("2019-01-01"), end = as.Date("2021-12-31"),
                                    resolution = c("daily", "hourly"), dilution = TRUE, drift = TRUE,
                                    drift_bb = 0.25, drift_traffic = 0.3, pm_unexplained = 0.3,
@@ -72,7 +72,7 @@ generate_pmf_benchmark <- function(start = as.Date("2019-01-01"), end = as.Date(
   weekend <- wday %in% c(0, 6)
   hour <- as.POSIXlt(time)$hour
   hourly <- resolution == "hourly"
-  # profili diurni (1 per i dati giornalieri)
+  # diurnal profiles (1 for daily data)
   diel <- function(peaks, widths, base) {
     if (!hourly) return(rep(1, n))
     v <- base + Reduce(`+`, Map(function(p, w) exp(-0.5 * ((hour - p) / w)^2), peaks, widths))
@@ -82,19 +82,19 @@ generate_pmf_benchmark <- function(start = as.Date("2019-01-01"), end = as.Date(
   m <- length(species); k <- length(sources)
   F_base <- benchmark_profiles()
 
-  # --- Emissioni E_true (n x k), come nello script originale, con date reali
+  # --- Emissions E_true (n x k), as in the original script, with real dates
   rnoise <- function(sd) abs(rnorm(n, 0, sd))
   e_traffic <- 6.0 * ifelse(weekend, 0.65, 1.05) * (1 + 0.12 * sin(2 * pi * seq_len(n) / (30 * if (hourly) 24 else 1))) *
     diel(c(8, 18.5), c(1.3, 1.6), 0.3) + rnoise(0.8)
   e_biomass <- (1.5 + 7.5 * pmax(sw, 0)^1.5) * diel(c(20), c(2.5), 0.4) + rnoise(0.7)
-  # episodio acuto (16 giorni) a circa il 40% della serie
+  # acute episode (16 days) at about 40% of the series
   ep <- time >= time[round(0.4 * n)] & time < time[round(0.4 * n)] + 16 * 86400
   e_biomass[ep] <- e_biomass[ep] + 12.0
   e_sulfate <- 4.5 + 1.8 * (-sw) + rnoise(0.6)
   e_dust <- (3.0 + 2.2 * (-sw)) * ifelse(weekend, 0.8, 1.0) * diel(c(13), c(3.5), 0.5) + rnoise(0.6)
   e_marine <- (2.5 + 1.2 * sw) * diel(c(15), c(3), 0.6) + rnoise(0.5)
   E_true <- pmax(cbind(e_traffic, e_biomass, e_sulfate, e_dust, e_marine), 0.05)
-  # variabilità propria (AR(1) sul logaritmo; per i dati orari la persistenza è di circa un giorno)
+  # own variability (AR(1) on the log; for hourly data the persistence is about one day)
   phi <- if (hourly) e_phi^(1 / 24) else e_phi
   ar1 <- function() {
     z <- as.numeric(stats::filter(rnorm(n, 0, sqrt(1 - phi^2)), phi, "recursive"))
@@ -103,19 +103,19 @@ generate_pmf_benchmark <- function(start = as.Date("2019-01-01"), end = as.Date(
   E_true <- E_true * sapply(seq_len(k), function(i) ar1())
   colnames(E_true) <- sources
 
-  # --- Ventilation coefficient VC = PBLH * vento (scala /1000)
+  # --- Ventilation coefficient VC = PBLH * wind speed (scale /1000)
   pblh <- pmax(if (hourly) 80 else 200, (950 - 450 * sw) * diel(c(14), c(3.5), 0.25) + rnorm(n, 0, 140))
   wind <- pmax(0.8, (3.2 - 0.9 * sw) * diel(c(15), c(4), 0.6) + rnorm(n, 0, 0.7))
   vc_true <- pblh * wind / 1000
   vc_obs <- vc_true * exp(rnorm(n, 0, vc_noise))
-  G_static_true <- E_true / mean(vc_true)          # "emissioni" alla diluizione media
+  G_static_true <- E_true / mean(vc_true)          # "emissions" at mean dilution
   G_true <- if (dilution) sweep(E_true, 1, vc_true, "/") else G_static_true
 
-  # --- Profili dinamici F_dyn_true (n x k x m), frazioni di massa della sorgente
+  # --- Dynamic profiles F_dyn_true (n x k x m), mass fractions of the source
   F_dyn <- array(rep(F_base, each = n), c(n, k, m), dimnames = list(NULL, sources, species))
   if (drift) {
     shift <- drift_bb * sw
-    tr <- (seq_len(n) - 1) / (n - 1)               # da 0 a 1 lungo la serie
+    tr <- (seq_len(n) - 1) / (n - 1)               # from 0 to 1 along the series
     for (i in seq_len(n)) {
       f <- F_dyn[i, "BiomassBurning", ]
       f["Levoglucosan"] <- max(0.05, f["Levoglucosan"] * (1 + shift[i]))
@@ -127,12 +127,12 @@ generate_pmf_benchmark <- function(start = as.Date("2019-01-01"), end = as.Date(
       F_dyn[i, "Traffic", ] <- f / sum(f)
     }
   }
-  F_dyn <- F_dyn * (1 - pm_unexplained)              # le specie misurate coprono il 70% della massa
+  F_dyn <- F_dyn * (1 - pm_unexplained)              # the measured species cover 70% of the mass
 
-  # --- Matrice pulita, rumore, outlier, censura
+  # --- Clean matrix, noise, outliers, censoring
   X_clean <- matrix(0, n, m, dimnames = list(NULL, species))
   for (j in seq_len(m)) X_clean[, j] <- rowSums(G_true * F_dyn[, , j])
-  pm_clean <- rowSums(G_true)                        # massa totale = somma dei contributi
+  pm_clean <- rowSums(G_true)                        # total mass = sum of the contributions
   mdl <- apply(X_clean, 2, quantile, probs = 0.05, names = FALSE)
   sigma <- sqrt((rel_unc * X_clean)^2 + (0.5 * matrix(mdl, n, m, byrow = TRUE))^2)
   X_obs <- X_clean + matrix(rnorm(n * m, 0, sigma), n, m)
@@ -142,7 +142,7 @@ generate_pmf_benchmark <- function(start = as.Date("2019-01-01"), end = as.Date(
   X_obs[censored] <- (0.5 * matrix(mdl, n, m, byrow = TRUE))[censored]
   pm_obs <- pmax(pm_clean * (1 + rnorm(n, 0, 0.05)), 0.1)
 
-  # --- Incertezze "osservate": dai dati osservati, MDL ed error fraction (come l'utente)
+  # --- "Observed" uncertainties: from the observed data, MDL and error fraction (as a user would)
   conc <- cbind(X_obs, PM = pm_obs)
   mdl_all <- c(mdl, PM = 0.5)
   unc <- unde::uncertainty_from_mdl(conc, mdl_all, c(setNames(rep(ef, m), species), PM = 0.05),
@@ -157,7 +157,7 @@ generate_pmf_benchmark <- function(start = as.Date("2019-01-01"), end = as.Date(
        F_base_true = F_base * (1 - pm_unexplained), F_dyn_true = F_dyn)
 }
 
-# Oggetto unde::sa_data dal benchmark (PM come variabile totale)
+# unde::sa_data object from the benchmark (PM as total variable)
 bench_sa_data <- function(b, conc = b$conc, unc = b$unc) {
   d <- unde::sa_data(data.frame(Date = b$date, conc, check.names = FALSE),
                       data.frame(Date = b$date, unc, check.names = FALSE), index_col = "Date")

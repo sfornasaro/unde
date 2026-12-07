@@ -1,14 +1,14 @@
 # ==============================================================================
-# Metriche per il confronto con la verità
+# Metrics for the comparison with the truth
 # ==============================================================================
 #
-# Profili: confrontati come frazioni di massa della sorgente (specie / PM), escluso il PM.
-#   - cosine: similarità del coseno (script originale);
+# Profiles: compared as mass fractions of the source (species / PM), PM excluded.
+#   - cosine: cosine similarity (original script);
 #   - SID: standardized identity distance, PD: Pearson distance = 1 - r^2 (Belis et al. 2015,
-#     DeltaSA; CEN/TS 17458:2020). Criteri di accettabilità JRC: SID < 1, PD < 0.4.
-# Contributi: confrontati in massa (µg/m3): W * H[, PM] per il modello, G per la verità.
-# Abbinamento fattori-sorgenti: assegnazione ottima (algoritmo ungherese, clue::solve_LSAP)
-#   sulla similarità del coseno, invece dell'assegnazione greedy dello script originale.
+#     DeltaSA; CEN/TS 17458:2020). JRC acceptance criteria: SID < 1, PD < 0.4.
+# Contributions: compared in mass (ug/m3): W * H[, PM] for the model, G for the truth.
+# Factor-source matching: optimal assignment (Hungarian algorithm, clue::solve_LSAP)
+#   on the cosine similarity, instead of the greedy assignment of the original script.
 
 cosine_sim <- function(u, v) {
   den <- sqrt(sum(u^2)) * sqrt(sum(v^2))
@@ -22,7 +22,7 @@ sid <- function(x, y) {
 
 pd <- function(x, y) 1 - stats::cor(x, y)^2
 
-# Profili relativi (righe = fattori) dalle H del modello
+# Relative profiles (rows = factors) from the H of the model
 relative_profiles <- function(H, total = "PM") {
   sp <- setdiff(colnames(H), total)
   if (total %in% colnames(H)) {
@@ -33,21 +33,21 @@ relative_profiles <- function(H, total = "PM") {
   P
 }
 
-# Abbinamento ottimo: per ogni sorgente vera il fattore stimato (NA se k_est < k_true)
+# Optimal matching: for each true source the estimated factor (NA if k_est < k_true)
 match_factors <- function(P_est, P_true) {
   S <- outer(seq_len(nrow(P_est)), seq_len(nrow(P_true)),
              Vectorize(function(a, b) cosine_sim(P_est[a, ], P_true[b, ])))
   S[is.na(S)] <- 0
   if (nrow(S) <= ncol(S)) {
-    a <- as.integer(clue::solve_LSAP(S, maximum = TRUE))        # fattore -> sorgente
+    a <- as.integer(clue::solve_LSAP(S, maximum = TRUE))        # factor -> source
     est_for_true <- rep(NA_integer_, ncol(S)); est_for_true[a] <- seq_len(nrow(S))
   } else {
-    est_for_true <- as.integer(clue::solve_LSAP(t(S), maximum = TRUE))  # sorgente -> fattore
+    est_for_true <- as.integer(clue::solve_LSAP(t(S), maximum = TRUE))  # source -> factor
   }
   list(est_for_true = est_for_true, cosine = S)
 }
 
-# Metriche dei profili per sorgente
+# Profile metrics by source
 profile_metrics <- function(P_est, P_true, est_for_true) {
   do.call(rbind, lapply(seq_len(nrow(P_true)), function(s) {
     e <- est_for_true[s]
@@ -57,7 +57,7 @@ profile_metrics <- function(P_est, P_true, est_for_true) {
   }))
 }
 
-# Metriche dei contributi in massa per sorgente (G_est e G_true: campioni x sorgenti, già allineati)
+# Metrics of the mass contributions by source (G_est and G_true: samples x sources, already aligned)
 contribution_metrics <- function(G_est, G_true) {
   do.call(rbind, lapply(seq_len(ncol(G_true)), function(s) {
     e <- G_est[, s]; g <- G_true[, s]; ok <- is.finite(e) & is.finite(g)
@@ -71,7 +71,7 @@ contribution_metrics <- function(G_est, G_true) {
   }))
 }
 
-# Copertura degli intervalli (EVLS): G_true dentro S ± z * SD
+# Coverage of the intervals (EVLS): G_true inside S +/- z * SD
 interval_metrics <- function(S, S_sd, G_true, z = c(1, 2)) {
   do.call(rbind, lapply(seq_len(ncol(G_true)), function(s) {
     ok <- is.finite(S[, s]) & is.finite(S_sd[, s])
@@ -82,7 +82,7 @@ interval_metrics <- function(S, S_sd, G_true, z = c(1, 2)) {
   }))
 }
 
-# Contributi in massa e profili relativi di un modello unde, allineati alle sorgenti vere
+# Mass contributions and relative profiles of a unde model, aligned to the true sources
 aligned_solution <- function(model, P_true, total = "PM", scale = c("ambient", "normalized")) {
   scale <- match.arg(scale)
   H <- model$H

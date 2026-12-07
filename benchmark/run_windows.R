@@ -1,11 +1,11 @@
 # ==============================================================================
-# Scenario aggiuntivo: lunghezza delle finestre del rolling PMF con dati giornalieri
-# Può il rolling seguire una deriva STAGIONALE dei profili (biomassa, Levoglucosan/OC)
-# con dati giornalieri? Con finestre di un anno la stagione si annulla; qui si provano
-# finestre da 60 a 365 giorni, ancorate (a = 0.2 e a = 0.5) e libere. Con a = 0.2 ogni
-# specie dei profili ancorati può scostarsi al massimo del 20% dal riferimento: una
-# deriva più ampia (qui Levoglucosan/OC varia di circa +-30-45%) non può essere seguita.
-# Uso: Rscript run_windows.R [n_repliche] [core]      (default 10 repliche)
+# Additional scenario: window length of rolling PMF with daily data
+# Can rolling PMF follow a SEASONAL drift of the profiles (biomass burning, levoglucosan/OC)
+# with daily data? With one-year windows the season cancels out; here windows of 60 to
+# 365 days are tried, anchored (a = 0.2 and a = 0.5) and free. With a = 0.2 each species
+# of the anchored profiles can depart from the reference by at most 20%: a wider drift
+# (here levoglucosan/OC varies by about +-30-45%) cannot be followed.
+# Usage: Rscript run_windows.R [replicates] [cores]      (default 10 replicates)
 # ==============================================================================
 suppressPackageStartupMessages({ library(unde); library(parallel); library(ggplot2) })
 here <- function(...) file.path(dirname(normalizePath(sub("--file=", "", grep("--file=", commandArgs(FALSE), value = TRUE)[1]))), ...)
@@ -16,10 +16,10 @@ n_rep <- if (length(args)) as.integer(args[1]) else 10L
 cores <- if (length(args) > 1) as.integer(args[2]) else max(1L, parallel::detectCores() - 1L)
 if (.Platform$OS.type == "windows") cores <- 1L
 
-# finestre (giorni) e passo: circa un quarto della finestra, al massimo 30 giorni
+# windows (days) and step: about a quarter of the window, at most 30 days
 windows <- data.frame(window = c(60, 90, 120, 180, 365), step = c(15, 20, 30, 30, 30))
-# con finestre corte i campioni sono pochi (60 per 19 variabili): si abbassa la soglia
-# minima di campioni per finestra, che di default è max(50, 5 x variabili)
+# short windows hold few samples (60 for 19 variables): the minimum number of samples per
+# window, by default max(50, 5 x variables), is lowered
 min_samples <- 45
 cfg <- list(runs = 20, max_iter = 20000, rolling_runs = 3)
 modes <- c("anchored a=0.2" = 0.2, "anchored a=0.5" = 0.5, free = NA)
@@ -54,12 +54,12 @@ run_seed <- function(seed) {
   }, error = function(e) data.frame(seed = seed, error = conditionMessage(e)))
   saveRDS(r, f); r
 }
-cat(sprintf("%d repliche x %d finestre x %d modi, %d core\n", n_rep, nrow(windows), length(modes), cores))
+cat(sprintf("%d replicates x %d windows x %d modes, %d cores\n", n_rep, nrow(windows), length(modes), cores))
 all <- do.call(rbind, Filter(function(x) is.data.frame(x) && "ratio" %in% names(x),
                              mclapply(seq_len(n_rep), run_seed, mc.cores = cores, mc.preschedule = FALSE)))
 utils::write.csv(all, file.path(out_dir, "windows_rolling.csv"), row.names = FALSE)
 
-# ---- riepilogo: inseguimento dei rapporti che derivano
+# ---- summary: tracking of the drifting ratios
 rr <- all[is.finite(all$ratio_true), ]
 tab <- do.call(rbind, lapply(split(rr, list(rr$window_days, rr$mode, rr$source), drop = TRUE), function(d) data.frame(
   source = d$source[1], mode = d$mode[1], window_days = d$window_days[1],
@@ -86,7 +86,7 @@ p <- ggplot(long, aes(window_days, value, colour = mode)) + geom_line(linewidth 
        subtitle = "Dashed: static PMF. Biomass: seasonal Levoglucosan/OC; traffic: multi-year EC/(Cu+Zn)") + theme_b
 ggsave(file.path(out_dir, "fig_windows.png"), p, width = 8, height = 5.5, dpi = 200)
 
-# serie temporale del rapporto della biomassa per tre finestre (media delle repliche)
+# time series of the biomass-burning ratio for three windows (mean over replicates)
 x <- rr[rr$source == "BiomassBurning" & rr$window_days %in% c(60, 120, 365), ]
 x$center <- as.Date(x$center)
 agg <- stats::aggregate(cbind(ratio, ratio_true, ratio_static) ~ mode + window_days + center, x, mean)
@@ -101,4 +101,4 @@ p2 <- ggplot(agg, aes(center)) +
        title = "Seasonal profile drift, rolling PMF on daily data",
        subtitle = "Dotted: true; dashed: static PMF (mean over replicates)") + theme_b
 ggsave(file.path(out_dir, "fig_windows_biomass.png"), p2, width = 8, height = 6, dpi = 200)
-cat("Risultati in", out_dir, "\n")
+cat("Results in", out_dir, "\n")

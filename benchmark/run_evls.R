@@ -1,9 +1,10 @@
 # ==============================================================================
-# Esperimento aggiuntivo: copertura degli intervalli PMF-EVLS con diverse sigma dei profili
-# Nel benchmark completo, con sigma da DISP (dQ), la copertura è risultata sotto il nominale
-# (±1 SD 53-60% invece di 68%; ±2 SD 85-89% invece di 95%). Qui si confrontano:
-#   DISP (dQ), DISP (half, Diémoz et al. 2026), BS, BS-DISP (dQ), BS-DISP (half).
-# Uso: Rscript run_evls.R [n_repliche] [core] [bsdisp: si/no]     (default 10, core-1, si)
+# Additional experiment: coverage of PMF-EVLS intervals with different profile uncertainties
+# In the full benchmark, with the profile SD taken from DISP (dQ), coverage was below nominal
+# (+/-1 SD 53-60% instead of 68%; +/-2 SD 85-89% instead of 95%). This script compares:
+#   DISP (dQ), DISP (half, Diemoz et al. 2026), BS, BS-DISP (dQ), BS-DISP (half).
+# Usage: Rscript run_evls.R [replicates] [cores] [bsdisp: yes/no]     (default 10, cores-1, yes)
+# Writes results/evls/evls_coverage.csv, summary_evls_sigma.csv and fig_evls_sigma.png
 # ==============================================================================
 suppressPackageStartupMessages({ library(unde); library(parallel); library(ggplot2) })
 here <- function(...) file.path(dirname(normalizePath(sub("--file=", "", grep("--file=", commandArgs(FALSE), value = TRUE)[1]))), ...)
@@ -21,7 +22,7 @@ scenarios <- list(base = c(daily, dilution = FALSE, drift = FALSE),
                   dilution = c(daily, dilution = TRUE, drift = FALSE),
                   drift = c(daily, dilution = FALSE, drift = TRUE),
                   `dilution+drift` = c(daily, dilution = TRUE, drift = TRUE))
-# BS-DISP è costoso (una DISP per ogni replica bootstrap): solo su due scenari
+# BS-DISP is expensive (one DISP per bootstrap replicate): two scenarios only
 bsdisp_scen <- c("base", "dilution")
 out_dir <- here("results", "evls"); dir.create(out_dir, recursive = TRUE, showWarnings = FALSE)
 jobs <- expand.grid(s = names(scenarios), seed = seq_len(n_rep), stringsAsFactors = FALSE)
@@ -51,7 +52,7 @@ run_job <- function(i) {
       S <- ev$total$S[, ord, drop = FALSE]; Ssd <- ev$total$S_sd[, ord, drop = FALSE]
       colnames(S) <- colnames(Ssd) <- b$sources
       m <- interval_metrics(S, Ssd, b$G_true)
-      # SD dei residui standardizzati (S - G) / SD: 1 se le SD sono giuste, > 1 se troppo strette
+      # SD of the standardized residuals (S - G) / SD: 1 if the SDs are right, > 1 if too narrow
       m$z_sd <- vapply(seq_len(ncol(S)), function(s) {
         z <- (S[, s] - b$G_true[, s]) / Ssd[, s]; stats::sd(z[is.finite(z)]) }, 1)
       m$z_bias <- vapply(seq_len(ncol(S)), function(s) {
@@ -61,7 +62,7 @@ run_job <- function(i) {
   }, error = function(e) data.frame(scenario = sc, seed = seed, error = conditionMessage(e)))
   saveRDS(r, f); r
 }
-cat(sprintf("%d job (%d scenari x %d repliche), %d core, BS-DISP: %s\n", nrow(jobs), length(scenarios), n_rep, cores, do_bsdisp))
+cat(sprintf("%d jobs (%d scenarios x %d replicates), %d cores, BS-DISP: %s\n", nrow(jobs), length(scenarios), n_rep, cores, do_bsdisp))
 res <- mclapply(seq_len(nrow(jobs)), run_job, mc.cores = cores, mc.preschedule = FALSE)
 err <- do.call(rbind, Filter(function(x) "error" %in% names(x), res)); if (!is.null(err)) print(err)
 all <- do.call(rbind, Filter(function(x) "coverage_1sd" %in% names(x), res))
@@ -90,4 +91,4 @@ p <- ggplot(long, aes(sigma, coverage, colour = sigma)) +
   theme_minimal(base_size = 10) + theme(axis.text.x = element_text(angle = 35, hjust = 1),
                                         panel.grid.minor = element_blank(), strip.text = element_text(face = "bold"))
 ggsave(file.path(out_dir, "fig_evls_sigma.png"), p, width = 10, height = 5.5, dpi = 200)
-cat("Risultati in", out_dir, "\n")
+cat("Results in", out_dir, "\n")

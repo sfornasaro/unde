@@ -2,7 +2,7 @@
 # Calibration of the step test at a known date (sa_tsa(..., breaks = ...))
 # Synthetic series sampled every third day for ten years (as CSN), lognormal with a seasonal
 # cycle, AR(1) noise, four shapes of the underlying trend and a step of 0, +20% or +40% at
-# 2015-11-20. Reported: share of series with p < 0.05 (model and placebo p-values) and the
+# 2015-11-20. Reported: share of series with p < 0.05 (model and permutation p-values) and the
 # estimated step.
 #
 # Usage: Rscript run_steps.R [replicates] [cores]       (default 100, 2)

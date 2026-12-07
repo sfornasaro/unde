@@ -1,6 +1,6 @@
 # ==============================================================================
-# Tabelle riassuntive e figure del benchmark
-# Uso: Rscript report.R [quick|full]
+# Summary tables and figures of the benchmark
+# Usage: Rscript report.R [quick|full]
 # ==============================================================================
 suppressPackageStartupMessages(library(ggplot2))
 args <- commandArgs(trailingOnly = TRUE)
@@ -11,7 +11,7 @@ B <- readRDS(file.path(dir, "benchmark.rds")); R <- B$results
 for (n in c("profiles", "contrib")) if (!is.null(R[[n]])) R[[n]]$method <- sub("VC [^0-9]+([0-9]+%)", "VC error \\1", R[[n]]$method, useBytes = TRUE)
 fig <- file.path(dir, "figures"); dir.create(fig, showWarnings = FALSE)
 
-# palette categoriale (ordine fisso; validata per daltonismo) e tema sobrio
+# categorical palette (fixed order; checked for colour-vision deficiency) and plain theme
 pal <- c("#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#e87ba4", "#008300", "#6250d6", "#e34948")
 theme_b <- theme_minimal(base_size = 10) +
   theme(panel.grid.minor = element_blank(), panel.grid.major = element_line(colour = "#ebebeb", linewidth = 0.3),
@@ -22,7 +22,7 @@ fs <- function(x) factor(x, levels = intersect(scen_levels, unique(x)))
 msd <- function(x, d = 2) sprintf(paste0("%.", d, "f (%.", d, "f)"), mean(x, na.rm = TRUE), stats::sd(x, na.rm = TRUE))
 save_tab <- function(x, name) utils::write.csv(x, file.path(dir, paste0("summary_", name, ".csv")), row.names = FALSE)
 
-# ---- 1. Scelta del numero di fattori (vero = 5)
+# ---- 1. Choice of the number of factors (true = 5)
 if (!is.null(R$selection)) {
   s <- R$selection
   tab <- do.call(rbind, lapply(split(s, s$scenario), function(x) data.frame(
@@ -39,7 +39,7 @@ if (!is.null(R$selection)) {
     labs(x = "Number of factors", y = "Composite index I(p)", title = "Composite index across replicates",
          subtitle = "One line per replicate; dashed line = true number of sources") + theme_b
   ggsave(file.path(fig, "fig1_index.png"), p, width = 9, height = 3.2, dpi = 200)
-  # semaforo medio: % di repliche con luce rossa per criterio e p
+  # mean traffic light: % of replicates with a red light by criterion and p
   sc <- R$scores; sc$scenario <- fs(sc$scenario)
   red <- stats::aggregate(red ~ scenario + label + factors, transform(sc, red = 100 * (light == "red")), mean)
   p <- ggplot(red, aes(factor(factors), label, fill = red)) + geom_tile(colour = "white", linewidth = 0.6) +
@@ -52,7 +52,7 @@ if (!is.null(R$selection)) {
   ggsave(file.path(fig, "fig2_lights.png"), p, width = 11, height = 4.2, dpi = 200)
 }
 
-# ---- 2. Profili: SID e PD con i criteri di accettabilità JRC
+# ---- 2. Profiles: SID and PD with the JRC acceptance criteria
 pr <- R$profiles; pr$scenario <- fs(pr$scenario)
 tab <- stats::aggregate(cbind(cosine, SID, PD) ~ scenario + method + source, pr, function(x) round(mean(x), 3))
 tab$pct_accepted <- stats::aggregate(ok ~ scenario + method + source, transform(pr, ok = 100 * (SID < 1 & PD < 0.4)), mean)$ok
@@ -67,7 +67,7 @@ p <- ggplot(pr, aes(SID, PD, colour = method, shape = method)) +
        subtitle = "Shaded: JRC/CEN acceptance (SID < 1, PD < 0.4)") + theme_b
 ggsave(file.path(fig, "fig3_profiles.png"), p, width = 10, height = 2 + 1.6 * nlevels(pr$scenario), dpi = 200)
 
-# ---- 3. Contributi in massa
+# ---- 3. Mass contributions
 co <- R$contrib; co$scenario <- fs(co$scenario)
 tab <- do.call(rbind, lapply(split(co, list(co$scenario, co$method, co$truth), drop = TRUE), function(x) data.frame(
   scenario = x$scenario[1], method = x$method[1], truth = x$truth[1],
@@ -85,7 +85,7 @@ for (tt in c("ambient", "emission")) {
   ggsave(file.path(fig, sprintf("fig4_contrib_%s.png", tt)), p, width = 10, height = 3.8, dpi = 200)
 }
 
-# ---- 4. Copertura degli intervalli EVLS
+# ---- 4. Coverage of the EVLS intervals
 if (!is.null(R$evls)) {
   ev <- R$evls; ev$scenario <- fs(ev$scenario)
   tab <- stats::aggregate(cbind(coverage_1sd, coverage_2sd, median_rel_sd) ~ scenario + source, ev, function(x) round(mean(x), 1))
@@ -100,12 +100,12 @@ if (!is.null(R$evls)) {
   ggsave(file.path(fig, "fig5_evls.png"), p, width = 10, height = 4.2, dpi = 200)
 }
 
-# ---- 5. Rolling PMF: errore dei profili nel tempo, rispetto al profilo statico
+# ---- 5. Rolling PMF: error of the profiles over time, compared with the static profile
 if (!is.null(R$rolling)) {
   ro <- R$rolling; ro$scenario <- fs(ro$scenario)
   tab <- stats::aggregate(cbind(SID, SID_static, PD, PD_static) ~ scenario + mode + source, ro, function(x) round(mean(x), 3))
   save_tab(tab, "rolling"); print(tab)
-  # rapporti delle specie che derivano: Levoglucosan/OC (biomassa), EC/(Cu+Zn) (traffico)
+  # ratios of the drifting species: levoglucosan/OC (biomass burning), EC/(Cu+Zn) (traffic)
   rr <- ro[is.finite(ro$ratio_true %||% NA), ]
   if (nrow(rr)) {
     tab <- do.call(rbind, lapply(split(rr, list(rr$scenario, rr$mode, rr$source), drop = TRUE), function(d) data.frame(
@@ -133,4 +133,4 @@ if (!is.null(R$rolling)) {
     }
   }
 }
-cat("Tabelle e figure in", dir, "\n")
+cat("Tables and figures in", dir, "\n")
