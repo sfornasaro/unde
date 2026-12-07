@@ -95,7 +95,7 @@ for ax, (d, c, p, ttl) in zip(axs, panels):
         spn.set_visible(False)
 axs[0].set_yticks(range(len(sp))); axs[0].set_yticklabels(sp)
 cb = fig.colorbar(im, ax=axs, orientation="horizontal", fraction=0.025, pad=0.05, aspect=50)
-cb.set_label("Step (%), clipped at ±100; dot: placebo p < 0.05")
+cb.set_label("Step (%), clipped at ±100; dot: permutation p < 0.05")
 save(fig, "figS6_species_steps")
 
 # ---------------- Figures S7-S12: profiles and contributions --------------------------------------

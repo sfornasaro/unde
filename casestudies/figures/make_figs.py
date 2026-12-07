@@ -122,7 +122,7 @@ for yy, sp in zip(y, order):
         a.text(600, yy, f" {A.loc[sp].med:+.0f}%", va="center", fontsize=8, color=C_STD)
 a.set_yticks(y); a.set_yticklabels(order, fontsize=8)
 a.axvline(0, color=INK2, lw=0.8)
-a.set_xlabel("step at 20 Nov 2015 in the measured species (median of 6 sites, %)\nmarker size: number of sites with placebo p < 0.05")
+a.set_xlabel("step at 20 Nov 2015 in the measured species (median of 6 sites, %)\nmarker size: number of sites with permutation p < 0.05")
 a.set_title("a  Steps in the measured species", loc="left")
 a.legend(loc="lower right")
 # (b) relative uncertainty after / before

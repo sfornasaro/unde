@@ -66,14 +66,14 @@ x = np.arange(len(SHAPES)); w = 0.36
 # c  false positives
 s0 = st[st.step_true_pct == 0].set_index("shape").reindex([s for s, _ in SHAPES])
 c.bar(x - w / 2, s0.rejected_model_pct, w, color=S2, label="model p-value")
-c.bar(x + w / 2, s0.rejected_placebo_pct, w, color=S1, label="placebo p-value")
+c.bar(x + w / 2, s0.rejected_placebo_pct, w, color=S1, label="permutation p-value")
 c.axhline(5, color=INK2, lw=0.8, ls=(0, (3, 2))); c.text(-0.5, 5.4, "5%", color=INK2, ha="left", fontsize=8)
 c.set_xticks(x); c.set_xticklabels([l for _, l in SHAPES])
 c.set_ylabel("series with p < 0.05 (%)"); c.set_ylim(0, 20)
 c.set_title("(c) Step test, no true step", loc="left")
 c.legend(loc="upper center")
 
-# d  detection of true steps (placebo p-value) and median estimate
+# d  detection of true steps (permutation p-value) and median estimate
 for k, (tru, col) in enumerate(((20, S3), (40, S4))):
     s = st[st.step_true_pct == tru].set_index("shape").reindex([sh for sh, _ in SHAPES])
     xx = x + (k - 0.5) * w
@@ -81,7 +81,7 @@ for k, (tru, col) in enumerate(((20, S3), (40, S4))):
     for xi, r, est in zip(xx, s.rejected_placebo_pct, s.median_est_pct):
         d.text(xi, r + 1.2, f"{est:+.0f}", ha="center", fontsize=7.5, color=INK)
 d.set_xticks(x); d.set_xticklabels([l for _, l in SHAPES])
-d.set_ylabel("series with placebo p < 0.05 (%)"); d.set_ylim(0, 62)
+d.set_ylabel("series with permutation p < 0.05 (%)"); d.set_ylim(0, 62)
 d.set_title("(d) Step test, true steps", loc="left")
 d.legend(loc="upper left")
 

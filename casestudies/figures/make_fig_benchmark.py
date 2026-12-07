@@ -123,7 +123,7 @@ if STEPS and os.path.exists(STEPS):
     a.axhline(5, color=INK2, lw=0.8, ls=(0, (3, 2)))
     a.set_xticks(x); a.set_xticklabels(shapes); a.set_ylabel("series with p < 0.05 (%)")
     a.set_ylim(0, 100)
-    a.set_title("a  Detection (filled: placebo p; open: model p)", loc="left"); a.legend(loc="upper left")
+    a.set_title("a  Detection (filled: permutation p; open: model p)", loc="left"); a.legend(loc="upper left")
     for k, (step, col) in enumerate(((0, S1), (0.2, S3), (0.4, S2))):
         d = st[st.step == step]
         for j, sh in enumerate(shapes):

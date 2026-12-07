@@ -29,20 +29,51 @@ contributions.
 Everything is distributed under the Apache License 2.0 (`LICENSE`); see `NOTICE` for the
 code derived from ESAT (Apache-2.0) and the PMF-EVLS reference code (CC BY 4.0).
 
-## Installation
+## Installation and first start
 
-Requires R (>= 4.1). On Windows also Rtools, on macOS the Xcode command line tools
-(`xcode-select --install`), because the engine contains C++ code.
+Three steps, done once. No programming and no compiler are needed: R-universe provides
+pre-compiled packages for Windows, macOS and Linux.
+
+1. **Install R** (version 4.1 or later) from <https://cloud.r-project.org>. RStudio is not
+   needed.
+2. **Open R** (on Windows "R" in the Start menu, on macOS the R application, on Linux `R` in
+   a terminal) and paste these lines:
+
+   ```r
+   install.packages("undeapp",
+     repos = c("https://sfornasaro.r-universe.dev", "https://cloud.r-project.org"))
+   undeapp::create_shortcut()        # create_shortcut(lang = "it") for the Italian interface
+   ```
+
+3. **Double-click the unde icon** on the Desktop. The icon is also in `~/Applications` on
+   macOS, in the application menu on Linux and in the Start menu on Windows.
+
+The application opens in its own window (an app window if Chrome, Edge, Chromium or Brave
+is installed, otherwise a new Firefox or Safari window). R stops by itself a few seconds
+after the window is closed, and a second double click while the application is open brings
+it back instead of starting another copy. It runs on the local computer and needs no
+internet connection, except to download meteorological data for dispersion normalization
+(Open-Meteo).
+
+- **Update:** run the `install.packages(...)` line again; the icon stays.
+- **Change the language** or the options of the icon: run `create_shortcut()` again, for
+  example `undeapp::create_shortcut(lang = "it")`; it replaces the previous icon.
+- **Remove the icon:** `undeapp::remove_shortcut()`.
+- **Start from the R console** instead of the icon: `undeapp::run_app()` (English) or
+  `undeapp::run_app(lang = "it")`.
+- On Linux desktops that ask for it (GNOME), right-click the Desktop icon once and choose
+  "Allow launching".
+
+### From the source code
+
+For development versions. On Windows this needs Rtools, on macOS the Xcode command line
+tools (`xcode-select --install`), because the engine contains C++ code.
 
 ```r
 install.packages("remotes")
 remotes::install_github("sfornasaro/unde", subdir = "unde")
 remotes::install_github("sfornasaro/unde", subdir = "undeapp")
-undeapp::run_app()          # English; run_app("it") for Italian
 ```
-
-The application runs on the local computer and needs no internet connection, except to
-download meteorological data for dispersion normalization (Open-Meteo).
 
 ## Acknowledgements
 
