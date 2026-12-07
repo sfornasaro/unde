@@ -3,12 +3,21 @@
 Ground-truth synthetic datasets and metrics used to evaluate the methods in unde:
 choice of the number of factors (composite index), base PMF, PMF-EVLS uncertainty,
 dispersion-normalized PMF (DN-PMF) and rolling PMF. This folder is not part of the
-package; it needs unde (>= 0.13.0), ggplot2 and clue.
+package; it needs unde (installed from `../unde` by `Rscript setup.R`, which also installs
+ggplot2, clue and the other packages used here).
 
 ```
 Rscript run_benchmark.R quick      # checks the pipeline: 2 replicates, light settings
 Rscript run_benchmark.R full 8     # paper settings: 20 replicates, 8 cores (Mac/Linux)
 Rscript report.R full              # summary tables (summary_*.csv) and figures
+```
+
+Further experiments used in the article (results in `results/`):
+
+```
+Rscript run_evls.R 10 8            # coverage of EVLS intervals by way of deriving the SD (evls/evls_coverage.csv)
+Rscript run_steps.R 100 8          # calibration of the step test (steps_summary.csv)
+Rscript run_trendtests.R 200 8     # false positives and power of the trend tests (trendtests_summary.csv)
 ```
 
 Each replicate is saved as soon as it ends (`results/<mode>/job_*.rds`), so an interrupted
