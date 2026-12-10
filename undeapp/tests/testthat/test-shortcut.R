@@ -66,7 +66,10 @@ test_that("the launcher passes the expression to Rscript unchanged", {
 test_that("macOS and Windows launcher texts are well formed", {
   e <- undeapp:::.sc_expr("en")
   sh <- undeapp:::.sc_sh_text(e, "/Library/Frameworks/R.framework/Resources/bin/Rscript")
-  expect_match(sh[length(sh)], "^exec '/Library/.*/Rscript' -e [\"']undeapp::run_app")
+  # POSIX quoting on every platform (the script is generated also by tests on Windows)
+  expect_identical(sh[length(sh)], paste0("exec '/Library/Frameworks/R.framework/Resources/bin/Rscript' -e ",
+                                          shQuote(e, type = "sh")))
+  expect_identical(undeapp:::.shq("a $b'c"), shQuote("a $b'c", type = "sh"))
   as <- undeapp:::.sc_applescript_text()
   expect_true(any(grepl('path to resource "launcher.sh"', as, fixed = TRUE)))
   v <- undeapp:::.sc_vbs_text(e, "C:/Program Files/R/R-4.5.0/bin/Rscript.exe")
