@@ -132,3 +132,60 @@ test_that("the shortcut keeps English as default language and app window as defa
   expect_identical(str2lang(undeapp:::.sc_expr("en", window = "tab"))$window, "tab")
   expect_identical(formals(undeapp::create_shortcut)$lang, quote(c("en", "it")))
 })
+
+test_that("the macOS applet uses applet.icns, not the asset catalog", {
+  app <- file.path(tempfile(), "unde.app")
+  res <- file.path(app, "Contents", "Resources")
+  dir.create(res, recursive = TRUE)
+  writeLines("x", file.path(res, "Assets.car"))
+  plist <- file.path(app, "Contents", "Info.plist")
+  writeLines(c('<?xml version="1.0" encoding="UTF-8"?>', "<plist version=\"1.0\">", "<dict>",
+               "\t<key>CFBundleIconFile</key>", "\t<string>applet</string>",
+               "\t<key>CFBundleIconName</key>", "\t<string>applet</string>",
+               "\t<key>CFBundleName</key>", "\t<string>unde</string>", "</dict>", "</plist>"), plist)
+  undeapp:::.sc_plist_icon_xml(plist)
+  x <- paste(readLines(plist), collapse = "\n")
+  expect_false(grepl("CFBundleIconName", x))
+  expect_match(x, "<key>CFBundleIconFile</key>\\s*<string>applet</string>")
+  expect_match(x, "<key>CFBundleName</key>")
+  # without CFBundleIconFile the key is added
+  writeLines(c("<plist version=\"1.0\">", "<dict>", "\t<key>CFBundleIconName</key>",
+               "\t<string>applet</string>", "</dict>", "</plist>"), plist)
+  undeapp:::.sc_plist_icon_xml(plist)
+  x <- paste(readLines(plist), collapse = "\n")
+  expect_false(grepl("CFBundleIconName", x))
+  expect_match(x, "<key>CFBundleIconFile</key>\\s*<string>applet</string>")
+  if (!file.exists("/usr/libexec/PlistBuddy")) {
+    undeapp:::.sc_mac_use_icns(app)
+    expect_false(file.exists(file.path(res, "Assets.car")))
+  }
+})
+
+test_that("the Dock is used on macOS only, and its entries are removed with the shortcut", {
+  skip_on_os("windows")
+  # Linux: "dock" is dropped with a message, the other shortcuts are created
+  with_sc_options({
+    m <- capture_messages(files <- create_shortcut(where = c("desktop", "dock")))
+    expect_true(any(grepl("only on macOS", m)))
+    expect_false(any(startsWith(files, "dock:")))
+    expect_true(all(file.exists(files)))
+  })
+  # the Dock entry is a file tile with the URL of the application
+  url <- undeapp:::.sc_dock_url("/Users/me/My Apps/unde.app")
+  expect_identical(url, "file:///Users/me/My%20Apps/unde.app/")
+  x <- undeapp:::.sc_dock_entry(url)
+  expect_match(x, "<key>_CFURLString</key><string>file:///Users/me/My%20Apps/unde.app/</string>", fixed = TRUE)
+  expect_match(x, "<string>file-tile</string>", fixed = TRUE)
+  expect_false(grepl("'", x))                          # safe inside sh single quotes
+  # remove_shortcut() removes a Dock entry recorded in the manifest
+  with_sc_options({
+    data <- undeapp:::.sc_data_dir()
+    writeLines(c("dock:file:///Users/me/Applications/unde.app/"), file.path(data, "shortcuts.txt"))
+    seen <- character()
+    local_mocked_bindings(.sc_dock_remove = function(u) { seen <<- c(seen, u); invisible(TRUE) })
+    out <- suppressMessages(remove_shortcut())
+    expect_identical(seen, "file:///Users/me/Applications/unde.app/")
+    expect_identical(out, "Dock: file:///Users/me/Applications/unde.app/")
+    expect_false(file.exists(file.path(data, "shortcuts.txt")))
+  })
+})

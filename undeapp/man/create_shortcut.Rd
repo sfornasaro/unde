@@ -18,7 +18,8 @@ create_shortcut(
 \item{project}{Optional project file (.rds) to open at every start.}
 
 \item{where}{Where to place the shortcut: \code{"desktop"}, \code{"menu"} (application
-menu, ~/Applications or Start menu) or both (default).}
+menu, ~/Applications or Start menu), \code{"dock"} (macOS only: the Dock) or more than
+one of them; default \code{c("desktop", "menu")}.}
 
 \item{name}{Name of the shortcut (default \code{"unde"}).}
 
@@ -36,11 +37,16 @@ and on the Desktop, on Windows a shortcut on the Desktop and in the Start menu.
 The shortcut uses the R installation that runs this function. The application opens in
 the default browser; R stops a few seconds after its last browser tab is closed, and a
 second double click while it is open brings back the running application.
+On macOS the application can also be added to the Dock (\code{where} includes
+\code{"dock"}); while it runs, its window belongs to the browser, so the Dock shows the
+browser as the running application. On Windows and Linux an icon is pinned to the taskbar
+by hand (right click on the shortcut).
 }
 \examples{
 \dontrun{
 create_shortcut()               # English interface
 create_shortcut(lang = "it")    # Italian interface
+create_shortcut(where = c("desktop", "menu", "dock"))   # macOS: also in the Dock
 }
 }
 \seealso{

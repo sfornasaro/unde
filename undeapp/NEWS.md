@@ -2,7 +2,10 @@
 
 - `create_shortcut()` creates a desktop icon (unde logo) that starts the application with a
   double click: `unde.app` on macOS, a `.desktop` entry on Linux, a shortcut on Windows;
-  `remove_shortcut()` removes it.
+  `remove_shortcut()` removes it. On macOS 26 the applet made by `osacompile` takes its icon
+  from an asset catalog, which would hide the unde logo: it is removed, so that the logo
+  (`applet.icns`) is shown. On macOS `where = "dock"` also adds the application to the Dock
+  (removed again by `remove_shortcut()`).
 - `run_app(launcher = TRUE)`, used by the icon: R stops a few seconds after the last
   browser tab of the application is closed (a page reload does not stop it), and a
   second start while the application is running reopens it in the browser.

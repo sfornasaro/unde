@@ -16,11 +16,16 @@
 #' The shortcut uses the R installation that runs this function. The application opens in
 #' the default browser; R stops a few seconds after its last browser tab is closed, and a
 #' second double click while it is open brings back the running application.
+#' On macOS the application can also be added to the Dock (\code{where} includes
+#' \code{"dock"}); while it runs, its window belongs to the browser, so the Dock shows the
+#' browser as the running application. On Windows and Linux an icon is pinned to the taskbar
+#' by hand (right click on the shortcut).
 #'
 #' @param lang Interface language: \code{"en"} (default) or \code{"it"}.
 #' @param project Optional project file (.rds) to open at every start.
 #' @param where Where to place the shortcut: \code{"desktop"}, \code{"menu"} (application
-#'   menu, ~/Applications or Start menu) or both (default).
+#'   menu, ~/Applications or Start menu), \code{"dock"} (macOS only: the Dock) or more than
+#'   one of them; default \code{c("desktop", "menu")}.
 #' @param name Name of the shortcut (default \code{"unde"}).
 #' @param window \code{"app"} (default): the application opens in its own browser window;
 #'   \code{"tab"}: in a new tab of the default browser (see \code{\link{run_app}}).
@@ -30,6 +35,7 @@
 #' \dontrun{
 #' create_shortcut()               # English interface
 #' create_shortcut(lang = "it")    # Italian interface
+#' create_shortcut(where = c("desktop", "menu", "dock"))   # macOS: also in the Dock
 #' }
 #' @export
 create_shortcut <- function(lang = c("en", "it"), project = NULL,
@@ -37,10 +43,16 @@ create_shortcut <- function(lang = c("en", "it"), project = NULL,
                             window = c("app", "tab")) {
   lang <- match.arg(lang)
   window <- match.arg(window)
-  where <- match.arg(where, c("desktop", "menu"), several.ok = TRUE)
+  where <- match.arg(where, c("desktop", "menu", "dock"), several.ok = TRUE)
   if (!is.null(project)) project <- normalizePath(project, winslash = "/", mustWork = TRUE)
   stopifnot(is.character(name), length(name) == 1L, nzchar(name), !grepl("[/\\\\:]", name))
   os <- .sc_os()
+  if ("dock" %in% where && os != "macos") {
+    message("The Dock exists only on macOS: pin the shortcut to the taskbar by hand ",
+            "(right click on it).")
+    where <- setdiff(where, "dock")
+    if (!length(where)) where <- "desktop"
+  }
   home <- .sc_home()
   dirs <- .sc_dirs(os, home)
   data <- .sc_data_dir()
@@ -51,7 +63,7 @@ create_shortcut <- function(lang = c("en", "it"), project = NULL,
     macos   = .sc_macos(name, expr, where, dirs, data, icons),
     windows = .sc_windows(name, expr, where, dirs, data, icons))
   .sc_manifest_add(data, files)
-  message("Shortcut created:\n", paste0("  ", files, collapse = "\n"))
+  message("Shortcut created:\n", paste0("  ", sub("^dock:", "Dock: ", files), collapse = "\n"))
   invisible(files)
 }
 
@@ -68,9 +80,13 @@ remove_shortcut <- function() {
     return(invisible(character()))
   }
   files <- unique(readLines(man, warn = FALSE))
+  dock <- sub("^dock:", "", files[startsWith(files, "dock:")])
+  for (u in dock) .sc_dock_remove(u)
+  files <- files[!startsWith(files, "dock:")]
   files <- files[file.exists(files) | nzchar(Sys.readlink(files))]
   unlink(files, recursive = TRUE, force = TRUE)
   unlink(man)
+  if (length(dock)) files <- c(files, paste("Dock:", dock))
   message(if (length(files)) paste0("Removed:\n", paste0("  ", files, collapse = "\n"))
           else "No shortcuts to remove.")
   invisible(files)
@@ -204,6 +220,37 @@ remove_shortcut <- function() {
     'do shell script quoted form of launcher & " > /dev/null 2>&1 &"')
 }
 
+# Recent versions of osacompile (macOS 26) give the applet its icon through an asset catalog
+# (Contents/Resources/Assets.car, key CFBundleIconName in Info.plist), which takes precedence
+# over applet.icns: remove both, so that Finder shows applet.icns.
+.sc_mac_use_icns <- function(app) {
+  res <- file.path(app, "Contents", "Resources")
+  unlink(file.path(res, "Assets.car"))
+  plist <- file.path(app, "Contents", "Info.plist")
+  if (!file.exists(plist)) return(invisible(FALSE))
+  pb <- "/usr/libexec/PlistBuddy"
+  if (file.exists(pb)) {
+    system2(pb, c("-c", .shq("Delete :CFBundleIconName"), .shq(plist)), stdout = FALSE, stderr = FALSE)
+    if (system2(pb, c("-c", .shq("Set :CFBundleIconFile applet"), .shq(plist)), stdout = FALSE, stderr = FALSE) != 0)
+      system2(pb, c("-c", .shq("Add :CFBundleIconFile string applet"), .shq(plist)), stdout = FALSE, stderr = FALSE)
+    return(invisible(TRUE))
+  }
+  .sc_plist_icon_xml(plist)
+}
+
+# Same edit on an XML Info.plist without PlistBuddy (used where PlistBuddy is missing, and in tests)
+.sc_plist_icon_xml <- function(plist) {
+  x <- paste(readLines(plist, warn = FALSE), collapse = "\n")
+  x <- gsub("[ \t]*<key>CFBundleIconName</key>\\s*<string>[^<]*</string>\\n?", "", x, perl = TRUE)
+  if (grepl("<key>CFBundleIconFile</key>", x, fixed = TRUE)) {
+    x <- sub("(<key>CFBundleIconFile</key>\\s*<string>)[^<]*(</string>)", "\\1applet\\2", x, perl = TRUE)
+  } else {
+    x <- sub("<dict>", "<dict>\n\t<key>CFBundleIconFile</key>\n\t<string>applet</string>", x, fixed = TRUE)
+  }
+  writeLines(x, plist)
+  invisible(TRUE)
+}
+
 .sc_macos <- function(name, expr, where, dirs, data, icons) {
   osac <- Sys.which("osacompile")
   if (!nzchar(osac)) stop("osacompile not found: shortcuts for macOS can only be created on macOS")
@@ -219,11 +266,14 @@ remove_shortcut <- function() {
   writeLines(.sc_sh_text(expr, .sc_rscript("macos")), launcher)
   Sys.chmod(launcher, "755")
   file.copy(icons[["icns"]], file.path(res, "applet.icns"), overwrite = TRUE)
+  .sc_mac_use_icns(app)
   # re-sign ad hoc after adding the launcher and the icon (the bundle was signed by osacompile)
   if (nzchar(Sys.which("codesign")))
     try(system2("codesign", c("--force", "--deep", "--sign", "-", .shq(app)),
                 stdout = FALSE, stderr = FALSE), silent = TRUE)
   Sys.setFileTime(app, Sys.time())                     # Finder refreshes the icon
+  lsreg <- "/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister"
+  if (file.exists(lsreg)) try(system2(lsreg, c("-f", .shq(app)), stdout = FALSE, stderr = FALSE), silent = TRUE)
   out <- app
   if ("desktop" %in% where) {
     lnk <- file.path(dirs$desktop, paste0(name, ".app"))
@@ -233,9 +283,83 @@ remove_shortcut <- function() {
       out <- c(out, lnk)
     }
   }
+  if ("dock" %in% where) {
+    url <- .sc_dock_url(app)
+    if (.sc_dock_add(url)) out <- c(out, paste0("dock:", url))
+  }
   # the .app is kept in ~/Applications even when only "desktop" is asked: the Desktop
   # holds a link to it
   out
+}
+
+# ---- macOS Dock: an entry of persistent-apps in the preferences of com.apple.dock ----
+
+.sc_dock_url <- function(app) {
+  paste0("file://", utils::URLencode(normalizePath(app, mustWork = FALSE)), "/")
+}
+
+.sc_dock_entry <- function(url) {
+  paste0("<dict><key>tile-data</key><dict><key>file-data</key><dict>",
+         "<key>_CFURLString</key><string>", url, "</string>",
+         "<key>_CFURLStringType</key><integer>15</integer>",
+         "</dict></dict><key>tile-type</key><string>file-tile</string></dict>")
+}
+
+# Adds the application to the Dock unless it is there already; TRUE if it is in the Dock
+.sc_dock_add <- function(url) {
+  if (!nzchar(Sys.which("defaults"))) {
+    warning("'defaults' not found: drag unde.app from ~/Applications to the Dock by hand.")
+    return(FALSE)
+  }
+  now <- suppressWarnings(system2("defaults", c("read", "com.apple.dock", "persistent-apps"),
+                                  stdout = TRUE, stderr = FALSE))
+  if (!any(grepl(url, now, fixed = TRUE))) {
+    st <- system2("defaults", c("write", "com.apple.dock", "persistent-apps", "-array-add",
+                                .shq(.sc_dock_entry(url))), stdout = FALSE, stderr = FALSE)
+    if (st != 0) {
+      warning("Could not add the application to the Dock: drag unde.app from ~/Applications ",
+              "to the Dock by hand.")
+      return(FALSE)
+    }
+    system2("killall", "Dock", stdout = FALSE, stderr = FALSE)   # the Dock restarts at once
+  }
+  TRUE
+}
+
+# Removes every Dock entry that points to url (export, delete with PlistBuddy, import)
+.sc_dock_remove <- function(url) {
+  pb <- "/usr/libexec/PlistBuddy"
+  if (!nzchar(Sys.which("defaults")) || !file.exists(pb)) return(invisible(FALSE))
+  tmp <- tempfile(fileext = ".plist")
+  on.exit(unlink(tmp))
+  if (system2("defaults", c("export", "com.apple.dock", .shq(tmp)), stdout = FALSE, stderr = FALSE) != 0)
+    return(invisible(FALSE))
+  i <- 0L; removed <- 0L
+  repeat {
+    key <- sprintf(":persistent-apps:%d", i)
+    v <- suppressWarnings(system2(pb, c("-c", .shq(paste0("Print ", key, ":tile-data:file-data:_CFURLString")),
+                                        .shq(tmp)), stdout = TRUE, stderr = FALSE))
+    st <- attr(v, "status")
+    if (!is.null(st) && st != 0) {
+      # no entry i (end of the list) or an entry without a file URL (e.g. a spacer)
+      chk <- suppressWarnings(system2(pb, c("-c", .shq(paste0("Print ", key)), .shq(tmp)),
+                                      stdout = FALSE, stderr = FALSE))
+      if (chk != 0) break
+      i <- i + 1L
+      next
+    }
+    if (identical(trimws(v[1]), url)) {
+      system2(pb, c("-c", .shq(paste0("Delete ", key)), .shq(tmp)), stdout = FALSE, stderr = FALSE)
+      removed <- removed + 1L
+    } else {
+      i <- i + 1L
+    }
+  }
+  if (removed > 0L) {
+    system2("defaults", c("import", "com.apple.dock", .shq(tmp)), stdout = FALSE, stderr = FALSE)
+    system2("killall", "Dock", stdout = FALSE, stderr = FALSE)
+  }
+  invisible(removed > 0L)
 }
 
 .sc_vbs_text <- function(expr, rscript) {
