@@ -21,8 +21,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # all three systems when started by a push or with "all", otherwise the chosen one
-        os: ${{ fromJSON((inputs.os == '' || inputs.os == 'all') && '["macos-latest", "windows-latest", "ubuntu-latest"]' || format('["{0}"]', inputs.os)) }}
+        # Linux and Windows on push or with "all" (macOS: start it by hand, hosted runners are scarce)
+        os: ${{ fromJSON((inputs.os == '' || inputs.os == 'all') && '["windows-latest", "ubuntu-latest"]' || format('["{0}"]', inputs.os)) }}
         r: [release]
     env:
       GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
