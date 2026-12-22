@@ -7,6 +7,14 @@ type: software
 license: Apache-2.0
 version: 0.15.0
 date-released: "2026-12-22"
+doi: "10.5281/zenodo.25537077"
+identifiers:
+  - type: doi
+    value: "10.5281/zenodo.25537077"
+    description: "All versions (concept DOI)"
+  - type: doi
+    value: "10.5281/zenodo.25537078"
+    description: "Version 0.15.0"
 authors:
   - family-names: Fornasaro
     given-names: Stefano

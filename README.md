@@ -2,6 +2,8 @@
 
 # unde
 
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25537077.svg)](https://doi.org/10.5281/zenodo.25537077)
+
 Source apportionment by positive matrix factorization (PMF) in R, with an offline
 application. The workflow follows EPA PMF 5.0 (base runs, diagnostics, bootstrap, DISP,
 BS-DISP, Fpeak and constrained runs) and adds methods published after it: the choice of the
