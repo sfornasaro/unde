@@ -1,21 +1,25 @@
 {
   "title": "unde: an open-source workbench for source apportionment and time-series analysis",
   "upload_type": "software",
-  "description": "R packages unde (engine) and undeapp (offline Shiny application), both under the Apache License 2.0, for positive matrix factorization and source apportionment: engine ported from EPA ESAT, error estimation, composite index for the number of factors, harmonized uncertainties across known method changes, step tests at known dates and time-series analysis of source contributions. Includes the scripts of the synthetic benchmark and of the CSN case study.",
+  "description": "R packages unde 0.15.0 (engine) and undeapp 0.14.0 (offline Shiny application), both under the Apache License 2.0, for positive matrix factorization and source apportionment: engine ported from EPA ESAT, error estimation, composite index for the number of factors, harmonized uncertainties across known method changes, step tests at known dates and time-series analysis of source contributions. The scripts of the synthetic benchmark and of the CSN case study are in the companion repository https://github.com/sfornasaro/unde-csn-paper.",
   "creators": [
     {
       "name": "Fornasaro, Stefano",
       "orcid": "0000-0003-3057-7559",
       "affiliation": "University of Trieste, Department of Chemical and Pharmaceutical Sciences"
-    },
+    }
+  ],
+  "contributors": [
     {
       "name": "Licen, Sabina",
       "orcid": "0000-0002-8895-396X",
+      "type": "Other",
       "affiliation": "University of Trieste, Department of Chemical and Pharmaceutical Sciences"
     },
     {
       "name": "Barbieri, Pierluigi",
       "orcid": "0000-0001-8847-6916",
+      "type": "Other",
       "affiliation": "University of Trieste, Department of Chemical and Pharmaceutical Sciences"
     }
   ],
@@ -32,8 +36,8 @@
   "version": "0.15.0",
   "related_identifiers": [
     {
-      "identifier": "https://github.com/sfornasaro/unde",
-      "relation": "isSupplementTo",
+      "identifier": "https://github.com/sfornasaro/unde-csn-paper",
+      "relation": "isSupplementedBy",
       "resource_type": "software"
     }
   ]

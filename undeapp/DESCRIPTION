@@ -5,9 +5,9 @@ Version: 0.14.0
 Authors@R: c(
     person("Stefano", "Fornasaro", role = c("aut", "cre"), email = "sfornasaro@units.it",
            comment = c(ORCID = "0000-0003-3057-7559")),
-    person("Sabina", "Licen", role = "aut",
+    person("Sabina", "Licen", role = "ctb",
            comment = c(ORCID = "0000-0002-8895-396X")),
-    person("Pierluigi", "Barbieri", role = "aut",
+    person("Pierluigi", "Barbieri", role = "ctb",
            comment = c(ORCID = "0000-0001-8847-6916")))
 Description: An offline Shiny application for receptor-model source
     apportionment built on the 'unde' engine, with the workflow of EPA PMF 5.0:
@@ -24,4 +24,4 @@ Imports: unde (>= 0.15.0), shiny (>= 1.7.0), bslib (>= 0.5.0), DT, plotly,
     readxl, writexl, callr, httpuv, later, utils, stats, parallel, tools
 Suggests: mgcv, testthat (>= 3.0.0)
 Config/testthat/edition: 3
-RoxygenNote: 7.3.1
+Config/roxygen2/version: 8.1.2

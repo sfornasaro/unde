@@ -21,12 +21,13 @@ Useful links:
 
 Authors:
 \itemize{
-  \item Sabina Licen (\href{https://orcid.org/0000-0002-8895-396X}{ORCID})
-  \item Pierluigi Barbieri (\href{https://orcid.org/0000-0001-8847-6916}{ORCID})
+  \item Stefano Fornasaro \email{sfornasaro@units.it} (\href{https://orcid.org/0000-0003-3057-7559}{ORCID})
 }
 
 Other contributors:
 \itemize{
+  \item Sabina Licen (\href{https://orcid.org/0000-0002-8895-396X}{ORCID}) [contributor]
+  \item Pierluigi Barbieri (\href{https://orcid.org/0000-0001-8847-6916}{ORCID}) [contributor]
   \item Deron Smith (Original ESAT code (U.S. EPA)) [copyright holder]
   \item Michael Cyterski (Original ESAT code (U.S. EPA)) [copyright holder]
   \item U.S. Environmental Protection Agency (ESAT, Apache License 2.0) [copyright holder]

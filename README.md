@@ -10,7 +10,7 @@ PMF-EVLS uncertainty of the contributions, rolling PMF and time-series analysis 
 contributions.
 
 > **How to cite.** If you use this software in a publication, please cite it as
-> *Fornasaro, S.; Licen, S.; Barbieri, P. (2026). unde: an open-source workbench for source
+> *Fornasaro, S. (2026). unde: an open-source workbench for source
 > apportionment and time-series analysis (version 0.15.0). Zenodo. https://doi.org/ZENODO_DOI*
 > (GitHub: "Cite this repository"; in R: `citation("unde")`). The article that describes
 > the software is under review; this note will point to it on publication. Please also cite
@@ -22,9 +22,9 @@ contributions.
 |---|---|
 | `unde/` | R package: the engine (R/C++), a port of the EPA ESAT toolkit with extensions |
 | `undeapp/` | R package: the offline application |
-| `benchmark/` | synthetic benchmark used in the article |
-| `casestudies/` | scripts of the case studies in the article (EPA CSN data, downloaded by the scripts) |
 | `logo/` | logo, icon and hex sticker (SVG/PNG) |
+
+The scripts, synthetic benchmark and case study of the article are in the companion repository [unde-csn-paper](https://github.com/sfornasaro/unde-csn-paper).
 
 Everything is distributed under the Apache License 2.0 (`LICENSE`); see `NOTICE` for the
 code derived from ESAT (Apache-2.0) and the PMF-EVLS reference code (CC BY 4.0).

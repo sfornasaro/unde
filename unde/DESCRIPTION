@@ -5,9 +5,9 @@ Version: 0.15.0
 Authors@R: c(
     person("Stefano", "Fornasaro", role = c("aut", "cre"), email = "sfornasaro@units.it",
            comment = c(ORCID = "0000-0003-3057-7559")),
-    person("Sabina", "Licen", role = "aut",
+    person("Sabina", "Licen", role = "ctb",
            comment = c(ORCID = "0000-0002-8895-396X")),
-    person("Pierluigi", "Barbieri", role = "aut",
+    person("Pierluigi", "Barbieri", role = "ctb",
            comment = c(ORCID = "0000-0001-8847-6916")),
     person("Deron", "Smith", role = "cph", comment = "Original ESAT code (U.S. EPA)"),
     person("Michael", "Cyterski", role = "cph", comment = "Original ESAT code (U.S. EPA)"),
@@ -33,4 +33,4 @@ Imports: Rcpp (>= 1.0.10), stats, utils, splines, parallel, ggplot2 (>= 3.4.0), 
 LinkingTo: Rcpp, RcppArmadillo
 Suggests: mgcv, readxl, testthat (>= 3.0.0), jsonlite
 Config/testthat/edition: 3
-RoxygenNote: 7.3.1
+Config/roxygen2/version: 8.1.2
