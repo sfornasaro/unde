@@ -1,5 +1,8 @@
 # undeapp 0.14.0
 
+- Pre-built binaries for Windows, macOS and Linux on R-universe:
+  `install.packages("undeapp", repos = c("https://sfornasaro.r-universe.dev", "https://cloud.r-project.org"))`.
+
 - `create_shortcut()` creates a desktop icon (unde logo) that starts the application with a
   double click: `unde.app` on macOS, a `.desktop` entry on Linux, a shortcut on Windows;
   `remove_shortcut()` removes it. On macOS 26 the applet made by `osacompile` takes its icon
